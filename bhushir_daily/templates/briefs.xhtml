@@ -1,0 +1,14 @@
+<div class="article-head">
+  <p class="paper">{{ paper_title }} &#183; {{ date_short }}</p>
+  <h1>In Brief</h1>
+</div>
+{% for e in entries %}{% set a = e.article %}
+<div class="brief">
+  <p class="kicker">{{ a.section }}</p>
+  <h3>{% if e.href %}<a href="{{ e.href }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</h3>
+  {% if a.summary %}<p class="summary">{{ a.summary }}</p>{% endif %}
+  <p class="meta">{{ a.source }}{% if a.also_in %} (also {{ a.also_in | join(", ") }}){% endif %}{% if e.href %} &#183; <a href="{{ e.href }}">full story, {{ a.reading_minutes }} min</a>{% endif %}</p>
+</div>
+{% endfor %}
+<p class="end">&#9632;</p>
+<p class="article-foot"><a href="front.xhtml">Front page</a></p>

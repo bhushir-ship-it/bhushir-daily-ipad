@@ -1,0 +1,223 @@
+"""Newsletters from a mailbox: the subscriber's own emails, read over IMAP.
+
+Each email is matched to a rule by its From address:
+
+- mode "article": the whole email becomes one story (Bloomberg newsletters,
+  paid Substack posts). Footers are cut at the rule's footer markers and links
+  are removed, so nothing on the Kindle opens a browser.
+- mode "index": the email lists headlines (WSJ "In Today's Paper"); each linked
+  headline becomes a brief, with the text after it as the summary.
+
+Emails matching no rule are ignored.
+"""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import hashlib
+import imaplib
+import logging
+import os
+import re
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from email.utils import parseaddr, parsedate_to_datetime
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+
+from ..clean import clean_html, plain_summary
+from ..config import Config, InboxConfig, InboxRule
+from ..models import Article
+
+log = logging.getLogger(__name__)
+
+DEFAULT_FOOTERS = [
+    "You received this message because", "You are receiving this", "Unsubscribe",
+    "Follow Us", "More from Bloomberg", "Explore more newsletters", "Upgrade to paid",
+    "Like\nComment\nRestack", "© 20", "Manage your email preferences",
+]
+
+
+# --------------------------------------------------------------------------
+# Fetching
+
+
+def fetch_messages(inbox: InboxConfig, since: datetime) -> list[EmailMessage]:
+    if inbox.eml_dir:
+        msgs = []
+        for p in sorted(Path(inbox.eml_dir).glob("*.eml")):
+            msgs.append(email.message_from_bytes(p.read_bytes(), policy=email.policy.default))
+        return msgs
+    user, password = os.environ.get(inbox.user_env), os.environ.get(inbox.password_env)
+    if not user or not password:
+        log.error("inbox: %s / %s not set in .env; skipping", inbox.user_env, inbox.password_env)
+        return []
+    msgs = []
+    with imaplib.IMAP4_SSL(inbox.host, inbox.port) as imap:
+        imap.login(user, password)
+        imap.select(inbox.folder, readonly=True)  # read-only: never marks or deletes anything
+        # IMAP SINCE is by date (no time); filter precisely below.
+        day = (since - timedelta(days=1)).strftime("%d-%b-%Y")
+        typ, data = imap.search(None, "SINCE", day)
+        ids = data[0].split() if typ == "OK" else []
+        for i in ids[-400:]:
+            typ, parts = imap.fetch(i, "(BODY.PEEK[])")
+            if typ == "OK" and parts and isinstance(parts[0], tuple):
+                msgs.append(email.message_from_bytes(parts[0][1], policy=email.policy.default))
+    log.info("inbox: %d message(s) since %s", len(msgs), day)
+    return msgs
+
+
+# --------------------------------------------------------------------------
+# Parsing
+
+
+def _html_body(msg: EmailMessage) -> str:
+    part = msg.get_body(preferencelist=("html", "plain"))
+    if part is None:
+        return ""
+    content = part.get_content()
+    if part.get_content_type() == "text/plain":
+        paras = [p.strip() for p in re.split(r"\n\s*\n", content) if p.strip()]
+        content = "".join(f"<p>{_esc(p)}</p>" for p in paras)
+    return content
+
+
+def _esc(text: str) -> str:
+    from html import escape
+    return escape(text)
+
+
+def _when(msg: EmailMessage) -> datetime | None:
+    try:
+        d = parsedate_to_datetime(msg["Date"])
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _rule_for(msg: EmailMessage, rules: list[InboxRule]) -> InboxRule | None:
+    sender = parseaddr(msg.get("From", ""))[1].lower()
+    # Forwarded mail: the original sender is often kept in these headers.
+    originals = " ".join(str(msg.get(h, "")) for h in ("X-Original-Sender", "X-Forwarded-For", "Reply-To")).lower()
+    for r in rules:
+        if r.sender.lower() in sender or r.sender.lower() in originals:
+            return r
+    return None
+
+
+def _subject(msg: EmailMessage) -> str:
+    s = str(msg.get("Subject", "")).strip()
+    return re.sub(r"^(fwd?|fw):\s*", "", s, flags=re.I)
+
+
+def _cut_footer(html: str, markers: list[str]) -> str:
+    """Drop everything from the first block that starts a footer."""
+    soup = BeautifulSoup(html, "lxml")
+    body = soup.body or soup
+    for el in body.find_all(["p", "div", "td", "table", "span", "h2", "h3", "h4"]):
+        text = el.get_text("\n", strip=True)
+        if not text or len(text) > 400:
+            continue
+        if any(text.startswith(m) or (len(text) < 160 and m in text) for m in markers):
+            # remove this element and everything after it in document order
+            for nxt in list(el.find_all_next()):
+                nxt.extract()
+            el.extract()
+            break
+    return str(body)
+
+
+def _strip_links(html: str) -> str:
+    soup = BeautifulSoup(html, "lxml")
+    for a in soup.find_all("a"):
+        a.unwrap()
+    return "".join(str(c) for c in (soup.body or soup).contents)
+
+
+def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | None:
+    title = _subject(msg)
+    raw = _cut_footer(_html_body(msg), rule.footer_markers or DEFAULT_FOOTERS)
+    # Newsletters are delivered whole; images come from the email's own links.
+    body, _ = clean_html(raw, "https://mail.invalid/", None, cfg.max_image_width)
+    body = _strip_links(body)
+    if len(BeautifulSoup(body, "lxml").get_text(" ").split()) < 60:
+        return None
+    msgid = str(msg.get("Message-ID", "")) or title
+    return Article(
+        title=title,
+        url="email:" + hashlib.sha1(msgid.encode()).hexdigest()[:16],
+        source=rule.name,
+        section=rule.section,
+        html=body,
+        published=_when(msg),
+        summary=plain_summary(body),
+        priority=rule.priority,
+        auto_section=rule.auto_section,
+        longform=rule.longform,
+    )
+
+
+def parse_index(msg: EmailMessage, rule: InboxRule) -> list[Article]:
+    """Each matching headline link becomes a brief; the text after it is the summary."""
+    soup = BeautifulSoup(_html_body(msg), "lxml")
+    pat = re.compile(rule.link_pattern) if rule.link_pattern else None
+    out, seen = [], set()
+    for a in soup.find_all("a", href=True):
+        href = a["href"].split("?")[0]
+        title = a.get_text(" ", strip=True)
+        if (pat and not pat.search(a["href"])) or len(title.split()) < 3 or href in seen:
+            continue
+        seen.add(href)
+        # Summary: text that follows the link in the same block, e.g. " - Legal firms remain ... A1"
+        tail = ""
+        for sib in a.next_siblings:
+            t = sib.get_text(" ", strip=True) if hasattr(sib, "get_text") else str(sib).strip()
+            if hasattr(sib, "name") and sib.name == "a":
+                break
+            tail += " " + t
+        tail = re.sub(r"\s+", " ", tail).strip(" -–—")
+        tail = re.sub(r"\s*\b[A-Z]\d{1,2}\s*$", "", tail)  # drop page numbers like "A1", "B10"
+        out.append(Article(
+            title=title, url=href, source=rule.name, section=rule.section,
+            html=f"<p>{_esc(tail)}</p>" if tail else "", summary=tail,
+            published=_when(msg), priority=rule.priority,
+            auto_section=rule.auto_section, brief_only=True,
+        ))
+    return out
+
+
+def fetch_inbox(cfg: Config, since: datetime, seen: set[str]) -> list[Article]:
+    inbox = cfg.inbox
+    window = datetime.now(timezone.utc) - timedelta(hours=inbox.lookback_hours)
+    try:
+        msgs = fetch_messages(inbox, window)
+    except (imaplib.IMAP4.error, OSError) as e:
+        log.error("inbox: could not read %s: %s", inbox.host, e)
+        return []
+    articles: list[Article] = []
+    for msg in msgs:
+        rule = _rule_for(msg, inbox.rules)
+        if not rule:
+            continue
+        when = _when(msg)
+        if when and when < window and not inbox.eml_dir:
+            continue
+        subject = _subject(msg)
+        if rule.only_subjects and not any(re.search(p, subject, re.I) for p in rule.only_subjects):
+            continue
+        if any(re.search(p, subject, re.I) for p in rule.skip_subjects):
+            continue
+        if rule.mode == "index":
+            items = parse_index(msg, rule)
+        else:
+            a = parse_article(msg, rule, cfg)
+            items = [a] if a else []
+        articles += [a for a in items if a.url not in seen]
+    counts = {}
+    for a in articles:
+        counts[a.source] = counts.get(a.source, 0) + 1
+    log.info("inbox: %s", ", ".join(f"{k} {v}" for k, v in counts.items()) or "nothing matched")
+    return articles

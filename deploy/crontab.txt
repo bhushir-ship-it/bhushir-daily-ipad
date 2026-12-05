@@ -1,0 +1,6 @@
+# Bhushir Daily: build and send at 6:30 every morning.
+# Install with `crontab -e` and paste the two lines below, fixing the path.
+# CRON_TZ works with cronie (Fedora/Arch) and recent Debian/Ubuntu cron; if yours
+# ignores it, delete that line and give the time in the machine's local zone.
+CRON_TZ=Asia/Dubai
+30 6 * * * /home/YOU/bhushir-daily/run.sh

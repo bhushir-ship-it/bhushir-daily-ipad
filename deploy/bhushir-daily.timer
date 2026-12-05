@@ -1,0 +1,11 @@
+[Unit]
+Description=Bhushir Daily every morning at 6:30
+
+[Timer]
+# Time zone is part of the calendar spec; change it to yours.
+OnCalendar=*-*-* 06:30:00 Asia/Dubai
+# If the machine was off/asleep at 6:30, run as soon as it's back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+.env
+config.yaml
+output/
+state/
+*.epub
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+logs/

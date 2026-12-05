@@ -1,0 +1,20 @@
+# Bhushir Daily on a Synology NAS (Container Manager > Project) or any Docker host.
+#
+# Folder layout next to this file:
+#   config.yaml   (copy of config.example.yaml, edited)
+#   .env          (copy of .env.example, filled in)
+# output/ and state/ are created automatically.
+
+services:
+  bhushir-daily:
+    build: .
+    image: bhushir-daily:latest
+    container_name: bhushir-daily
+    restart: unless-stopped
+    # Publish every day at 06:30 in the config's timezone (Asia/Dubai).
+    # Add "--run-now" to also send one immediately when the container starts.
+    command: ["--schedule", "06:30"]
+    environment:
+      - TZ=Asia/Dubai
+    volumes:
+      - ./:/data

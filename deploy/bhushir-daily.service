@@ -1,0 +1,11 @@
+[Unit]
+Description=Build Bhushir Daily and send it to Kindle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Change to wherever you cloned the repo.
+WorkingDirectory=%h/bhushir-daily
+ExecStart=%h/bhushir-daily/run.sh
+TimeoutStartSec=45min

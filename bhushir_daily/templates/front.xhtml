@@ -1,0 +1,41 @@
+<div class="masthead">
+  <div class="rule-thick"></div>
+  <div class="rule-thin"></div>
+  <h1>{{ title }}</h1>
+  <p class="tagline">{{ tagline }}</p>
+  <p class="bigdate"><span class="dow">{{ weekday }}</span><br/><span class="day">{{ day }}</span> <span class="month">{{ month_year }}</span></p>
+  <p class="dateline">No. {{ edition }} &#160;|&#160; {{ article_count }} stories &#183; {{ total_minutes }} min</p>
+</div>
+
+{% if lead %}
+<div class="lead">
+  <p class="kicker">{{ lead.section }}</p>
+  <h2><a href="{{ lead_href }}">{{ lead.title }}</a></h2>
+  <p class="summary">{{ lead.summary }}</p>
+  <p class="meta">{{ lead.source }}{% if lead.author %}, {{ lead.author }}{% endif %} &#183; {{ lead.reading_minutes }} min read &#183; <a href="{{ lead_href }}">Read on</a></p>
+</div>
+{% endif %}
+
+{% if has_markets %}
+<p class="jump"><a href="markets.xhtml">Markets: your holdings, Gulf, India and US benchmarks &#187;</a></p>
+{% endif %}
+
+{% for section in sections %}
+<p class="section-head">{{ section.name }}</p>
+{% for item in section.entries %}
+<div class="brief">
+  <h3><a href="{{ item.href }}">{{ item.article.title }}</a></h3>
+  {% if item.article.summary %}<p class="summary">{{ item.article.summary }}</p>{% endif %}
+  <p class="meta">{{ item.article.source }} &#183; {{ item.article.reading_minutes }} min</p>
+</div>
+{% endfor %}
+{% endfor %}
+
+{% if briefs %}
+<p class="section-head"><a href="briefs.xhtml">In Brief</a></p>
+<ul class="brief-list">
+{% for a in briefs %}<li><a href="briefs.xhtml">{{ a.title }}</a> <span class="meta">({{ a.source }})</span></li>
+{% endfor %}</ul>
+{% endif %}
+
+<p class="colophon">Compiled {{ compiled_at }} for Bhushir. {{ source_count }} sources.</p>

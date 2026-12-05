@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bhushir-daily"
+version = "0.1.0"
+description = "A personal morning newspaper from Bloomberg, Substack and newsletters, delivered to Kindle as an EPUB."
+requires-python = ">=3.10"
+dependencies = [
+  "feedparser>=6.0",
+  "requests>=2.31",
+  "trafilatura>=1.8",
+  "beautifulsoup4>=4.12",
+  "lxml>=5.0",
+  "EbookLib>=0.18",
+  "Jinja2>=3.1",
+  "PyYAML>=6.0",
+  "python-dotenv>=1.0",
+  "Pillow>=10.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+bhushir-daily = "bhushir_daily.__main__:main"
+
+[tool.setuptools]
+packages = ["bhushir_daily", "bhushir_daily.sources"]
+
+[tool.setuptools.package-data]
+bhushir_daily = ["templates/*", "fonts/*"]
