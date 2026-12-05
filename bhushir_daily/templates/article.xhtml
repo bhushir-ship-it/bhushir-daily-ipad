@@ -1,5 +1,5 @@
 <div class="article-head">
-  <p class="paper">{{ paper_title }} &#183; {{ date_short }} &#183; {{ article.section }}</p>
+  <p class="paper"{% if accent(article.section) %} style="color: {{ accent(article.section) }}; border-color: {{ accent(article.section) }}"{% endif %}>{{ paper_title }} &#183; {{ date_short }} &#183; {{ article.section }}</p>
   <h1>{{ article.title }}</h1>
   <p class="byline"><span class="source">{{ article.source }}</span>{% if article.author %} &#183; {{ article.author }}{% endif %}{% if published %} &#183; {{ published }}{% endif %} &#183; {{ article.reading_minutes }} min read</p>
   {% if article.also_in %}<p class="byline also">Also in {{ article.also_in | join(", ") }}</p>{% endif %}
@@ -9,5 +9,5 @@
 </div>
 <p class="end">&#9632;</p>
 <p class="article-foot">
-  {% if next_href %}<a href="{{ next_href }}">Next: {{ next_title }}</a> &#160;|&#160; {% endif %}{% if back_href %}<a href="{{ back_href }}">{{ back_title }}</a> &#160;|&#160; {% endif %}<a href="front.xhtml">Front page</a>{% if article.url.startswith('http') %} &#160;|&#160; <a href="{{ article.url }}">Original</a>{% endif %}
+  {% if next_href %}<a href="{{ next_href }}">Next: {{ next_title }}</a> &#160;|&#160; {% endif %}{% if back_href %}<a href="{{ back_href }}">{{ back_title }}</a> &#160;|&#160; {% endif %}<a href="front.xhtml">Front page</a>{% if show_links and article.url.startswith('http') %} &#160;|&#160; <a href="{{ article.url }}">Original</a>{% endif %}
 </p>

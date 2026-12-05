@@ -6,10 +6,10 @@
 # output/ and state/ are created automatically.
 
 services:
-  bhushir-daily:
+  bhushir-daily-ipad:
     build: .
-    image: bhushir-daily:latest
-    container_name: bhushir-daily
+    image: bhushir-daily-ipad:latest
+    container_name: bhushir-daily-ipad
     restart: unless-stopped
     # Publish every day at 06:30 in the config's timezone (Asia/Dubai).
     # Add "--run-now" to also send one immediately when the container starts.

@@ -137,14 +137,39 @@ def _strip_links(html: str) -> str:
     return "".join(str(c) for c in (soup.body or soup).contents)
 
 
+def _image_fetcher(msg: EmailMessage):
+    """Images in a newsletter: inline parts (src="cid:...") or remote URLs."""
+    from ..http import make_image_fetcher, session
+
+    inline = {}
+    for part in msg.walk():
+        cid = part.get("Content-ID")
+        if cid and part.get_content_maintype() == "image":
+            inline[cid.strip("<>")] = part.get_payload(decode=True)
+    remote = make_image_fetcher(session())
+
+    def fetch(url: str) -> bytes | None:
+        if url.startswith("cid:"):
+            return inline.get(url[4:])
+        return remote(url) if url.startswith("http") else None
+    return fetch
+
+
 def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | None:
     title = _subject(msg)
     raw = _cut_footer(_html_body(msg), rule.footer_markers or DEFAULT_FOOTERS)
-    # Newsletters are delivered whole; images come from the email's own links.
-    body, _ = clean_html(raw, "https://mail.invalid/", None, cfg.max_image_width)
-    body = _strip_links(body)
+    base = "https://mail.invalid/"
+    # Text first (for scoring); images are fetched later, only if the story is printed.
+    body = _strip_links(clean_html(raw, base, None, cfg.max_image_width)[0])
     if len(BeautifulSoup(body, "lxml").get_text(" ").split()) < 60:
         return None
+    finalize = None
+    if cfg.images:
+        fetch = _image_fetcher(msg)
+
+        def finalize(raw=raw):
+            html, images = clean_html(raw, base, fetch, cfg.max_image_width)
+            return _strip_links(html), images
     msgid = str(msg.get("Message-ID", "")) or title
     return Article(
         title=title,
@@ -157,6 +182,7 @@ def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | 
         priority=rule.priority,
         auto_section=rule.auto_section,
         longform=rule.longform,
+        finalize=finalize,
     )
 
 

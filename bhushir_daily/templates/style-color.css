@@ -1,0 +1,25 @@
+/* Colour theme (iPad). Added after style.css. Body text stays the reader's
+   font; colour is used for structure (section bands, kickers) and for data. */
+
+.masthead .bigdate .day { color: #1f4e8c; }
+.masthead .rule-thick { border-top-color: #1f4e8c; }
+.section-head { padding: 0.35em 0; letter-spacing: 0.2em; }
+.kicker { color: #1f4e8c; }
+.lead-photo { width: 100%; height: auto; display: block; margin: 0 0 0.5em 0; }
+.article-body img { width: 100%; max-width: 100%; height: auto; margin: 0.8em auto; }
+.article-body figcaption { color: #555; }
+.byline .source { color: #1f4e8c; }
+.brief { border-bottom-color: #c9d3e3; }
+
+/* Markets */
+.mkt-group { color: #1f4e8c; border-bottom: 2px solid #1f4e8c; }
+table.mkt-color td { padding: 0.3em 0.25em; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
+table.mkt-color .tk { font-weight: bold; font-size: 1.05em; letter-spacing: 0.02em; }
+table.mkt-color .nm { font-size: 0.75em; color: #64748b; }
+table.mkt-color .px { font-weight: bold; }
+table.mkt-color .c { text-align: center; }
+table.mkt-color img.chart { width: 9em; height: auto; display: inline; margin: 0; }
+.up { color: #16803d; }
+.down { color: #c62828; }
+.flat { color: #64748b; }
+.chg.up, .chg.down { font-weight: bold; }

@@ -67,6 +67,16 @@ PROMO_RE = re.compile(
 PROMO_MAX_WORDS = 45
 
 
+# Edition-wide settings, set once per run from config (see configure()).
+SETTINGS = {"color": False, "quality": 70, "links": True}
+
+
+def configure(color_images: bool, links: bool) -> None:
+    """color_images: keep photos in colour at higher quality (iPad).
+    links: keep links to other websites (False = distraction-free: no browser)."""
+    SETTINGS.update(color=color_images, quality=82 if color_images else 70, links=links)
+
+
 def clean_html(
     html: str,
     base_url: str,
@@ -112,7 +122,7 @@ def clean_html(
         converted = seen.get(absolute)
         if converted is None:
             data = fetch_image(absolute)
-            converted = to_eink_jpeg(data, max_image_width) if data else None
+            converted = to_reader_jpeg(data, max_image_width) if data else None
             if converted is None:
                 img.decompose()
                 continue
@@ -128,6 +138,9 @@ def clean_html(
             continue
         allowed = ALLOWED_ATTRS.get(tag.name, set())
         tag.attrs = {k: v for k, v in tag.attrs.items() if k in allowed}
+        if tag.name == "a" and not SETTINGS["links"]:
+            tag.unwrap()  # distraction-free: no links out to the web
+            continue
         if tag.name == "a" and "href" in tag.attrs:
             href = tag["href"]
             if href.startswith(("javascript:", "#")) or not href:
@@ -162,8 +175,9 @@ def _drop_empty(body: Tag) -> None:
             changed = True
 
 
-def to_eink_jpeg(data: bytes, max_width: int) -> bytes | None:
-    """Grayscale, downscale and JPEG-encode. Returns None for tiny or broken images."""
+def to_reader_jpeg(data: bytes, max_width: int) -> bytes | None:
+    """Downscale and JPEG-encode (grayscale for e-ink, colour for tablets).
+    Returns None for tiny or broken images."""
     try:
         im = PILImage.open(io.BytesIO(data))
         im.load()
@@ -175,11 +189,11 @@ def to_eink_jpeg(data: bytes, max_width: int) -> bytes | None:
         im = im.convert("RGBA")
         bg = PILImage.new("RGBA", im.size, "white")
         im = PILImage.alpha_composite(bg, im)
-    im = im.convert("L")
+    im = im.convert("RGB" if SETTINGS["color"] else "L")
     if im.width > max_width:
         im = im.resize((max_width, round(im.height * max_width / im.width)), PILImage.LANCZOS)
     out = io.BytesIO()
-    im.save(out, "JPEG", quality=70, optimize=True, progressive=False)
+    im.save(out, "JPEG", quality=SETTINGS["quality"], optimize=True, progressive=False)
     return out.getvalue()
 
 
@@ -196,3 +210,6 @@ def plain_summary(html: str, limit: int = 220) -> str:
         return text
     cut = text[:limit].rsplit(" ", 1)[0]
     return cut.rstrip(",.;:") + "..."
+
+
+to_eink_jpeg = to_reader_jpeg  # old name, kept for callers and tests

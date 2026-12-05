@@ -90,6 +90,7 @@ class BudgetConfig:
 @dataclass
 class MarketsConfig:
     enabled: bool = True
+    style: str = "table"  # table (e-ink), or color: coloured changes and 3-month charts
     source: str = "yahoo"  # yahoo, or sheet: a published Google Sheet (see docs in config.example.yaml)
     sheet_csv_url: str | None = None  # File > Share > Publish to web > CSV link
     groups: dict[str, list[str]] = field(default_factory=dict)  # heading -> Yahoo symbols
@@ -126,6 +127,9 @@ class Config:
     timezone: str = "UTC"
     lookback_hours: int = 26
     images: bool = True
+    theme: str = "eink"  # eink, or color: section accent colours, lead photo, colour cover
+    color_images: bool = False  # keep photos in colour (iPad / colour screens)
+    links: bool = True  # False: no links out to websites anywhere in the paper
     max_image_width: int = 800
     output_dir: Path = Path("output")
     state_file: Path = Path("state/seen.json")

@@ -1,4 +1,5 @@
-# Copy to config.yaml. Secrets (Kindle address, mailbox app password) go in .env, never here.
+# Bhushir Daily, iPad mini edition (Kindle app). Copy to config.yaml.
+# Secrets (Kindle app address, mailbox app password) go in .env, never here.
 # Edits take effect the next morning; no restart needed.
 
 title: Bhushir Daily
@@ -6,7 +7,10 @@ tagline: All the news I actually read
 timezone: Asia/Dubai              # GST, GMT+4. IANA name, used for the masthead date
 lookback_hours: 26                # default window for new posts (feeds can override)
 images: true                      # false makes a smaller, text-only paper
-max_image_width: 800
+max_image_width: 1400             # iPad mini screen: sharp, full-width photos
+color_images: true                # keep photos and newsletter charts in colour
+links: false                      # distraction-free: nothing opens a web browser
+theme: color                      # section colours, lead photo, colour cover
 
 output_dir: output                # EPUBs are kept here (relative to this file)
 state_file: state/seen.json       # remembers what was already sent
@@ -132,14 +136,15 @@ bloomberg:
   section: Finance & Markets
 
 # --------------------------------------------------------------------------
-# Markets page, from the Google Sheet "Bhushir Daily – Markets" in your Drive
-# (GOOGLEFINANCE formulas). Publish it once: File > Share > Publish to web >
+# Markets page, from the Google Sheet "Bhushir Daily iPad – Markets" in your
+# Drive (GOOGLEFINANCE formulas, plus a History column for the charts). Publish it once: File > Share > Publish to web >
 # "Entire document" > "Comma-separated values (.csv)" > Publish, and paste the
 # link below. Edit tickers in the sheet; the paper shows its rows and groups.
 markets:
   enabled: true
+  style: color                    # coloured changes and a 3-month chart per ticker
   source: sheet
-  sheet_csv_url: ""               # paste the published CSV link here
+  sheet_csv_url: ""               # the published CSV link of "Bhushir Daily iPad – Markets"
 
 # --------------------------------------------------------------------------
 # Sources. priority: 1 (filler) to 5 (must read). max_articles: candidates

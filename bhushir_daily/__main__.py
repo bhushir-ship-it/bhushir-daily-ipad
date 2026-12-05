@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 from .config import load_config
-from . import markets
+from . import clean, markets
 from .editor import Editor
 from .epub import build_epub
 from .mailer import send_to_kindle
@@ -93,6 +93,7 @@ def _safe_run(args, config_path: Path) -> None:
 
 
 def run_once(args, cfg) -> int:
+    clean.configure(cfg.color_images, cfg.links)
     tz = ZoneInfo(cfg.timezone)
     now = datetime.now(tz)
     since = now - timedelta(hours=cfg.lookback_hours)
@@ -127,7 +128,9 @@ def run_once(args, cfg) -> int:
     markets_html, markets_images = "", []
     if cfg.markets.enabled and (cfg.markets.groups or cfg.markets.source == "sheet"):
         try:
-            markets_html, markets_images = markets.render(markets.fetch_all(cfg.markets))
+            data = markets.fetch_all(cfg.markets)
+            render = markets.render_color if cfg.markets.style == "color" else markets.render
+            markets_html, markets_images = render(data)
         except Exception:  # noqa: BLE001 - a markets outage shouldn't stop the paper
             log.exception("markets page failed; sending without it")
 

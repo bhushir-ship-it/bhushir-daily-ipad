@@ -27,6 +27,19 @@ def _template(name: str) -> str:
 _env = Environment(loader=FunctionLoader(_template), autoescape=select_autoescape(["xhtml", "html"]))
 
 
+ACCENTS = ["#1f4e8c", "#0f766e", "#6d28d9", "#b45309", "#b91c1c", "#334155", "#0e7490", "#7c2d12"]
+LONG_READ_ACCENT = "#9d174d"
+
+
+def accent_for(cfg: Config):
+    """Section -> accent colour for the colour theme ('' for e-ink)."""
+    if cfg.theme != "color":
+        return lambda section: ""
+    colors = {s: ACCENTS[i % len(ACCENTS)] for i, s in enumerate(cfg.section_order)}
+    colors[cfg.long_read_section] = LONG_READ_ACCENT
+    return lambda section: colors.get(section, ACCENTS[-3])
+
+
 def group_by_section(articles: list[Article], order: list[str]) -> "OrderedDict[str, list[Article]]":
     groups: OrderedDict[str, list[Article]] = OrderedDict()
     for name in order:
@@ -64,8 +77,13 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
     book.add_metadata("DC", "date", now.date().isoformat())
     book.add_metadata("DC", "description", f"{len(ordered)} stories from {len(sources)} sources")
 
+    css_text = _template("style.css")
+    if cfg.theme == "color":
+        css_text += "\n" + _template("style-color.css")
     css = epub.EpubItem(uid="style", file_name="style/paper.css", media_type="text/css",
-                        content=_template("style.css").encode())
+                        content=css_text.encode())
+    _env.globals["accent"] = accent_for(cfg)
+    _env.globals["theme"] = cfg.theme
     book.add_item(css)
     for font in FONT_FILES:
         book.add_item(epub.EpubItem(uid=f"font-{font.stem}", file_name=f"fonts/{font.name}",
@@ -138,6 +156,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
             body=a.html,
             paper_title=cfg.title,
             date_short=date_short,
+            show_links=cfg.links,
             published=a.published.astimezone(now.tzinfo).strftime("%b %-d, %-I:%M %p") if a.published else None,
             next_href=hrefs[id(nxt)] if nxt else first_after,
             next_title=nxt.title if nxt else ("In Brief" if briefs else None),
@@ -175,6 +194,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
                 body=a.html,
                 paper_title=cfg.title,
                 date_short=date_short,
+                show_links=cfg.links,
                 published=a.published.astimezone(now.tzinfo).strftime("%b %-d, %-I:%M %p") if a.published else None,
                 next_href=brief_hrefs[id(nxt)] if nxt else None,
                 next_title=nxt.title if nxt else None,
@@ -288,35 +308,52 @@ def _fit(d: ImageDraw.ImageDraw, text: str, size: int, max_w: int, features):
 
 
 def render_cover(cfg: Config, now: datetime, edition: int, articles: list[Article]) -> bytes:
-    """Date-first cover: on the Kindle's library grid the thumbnail is all you
-    see, so the day and month fill the cover and the masthead sits underneath."""
+    """Date-first cover: in the library grid the thumbnail is all you see, so the
+    day and month fill it. The colour theme adds a navy band and navy numerals."""
     W, H, M = 1264, 1680, 56
-    im = PILImage.new("L", (W, H), 255)
+    color = cfg.theme == "color"
+    ink, accent, white = ((20, 20, 20), (31, 78, 140), (255, 255, 255)) if color else (0, 0, 0)
+    im = PILImage.new("RGB" if color else "L", (W, H), white if color else 255)
     d = ImageDraw.Draw(im)
-    lnum = ["lnum"] if features.check("raqm") else None  # lining figures: even-height digits
+    lnum = ["lnum"] if features.check("raqm") else None
 
-    items = [
-        (now.strftime("%A").upper(), _cover_font(110), 0),
-        (str(now.day), _fit(d, str(now.day), 1150, W - 2 * M, lnum), 0),
-        (f"{now:%B} {now.year}", _fit(d, f"{now:%B} {now.year}", 210, W - 2 * M, lnum), 0),
-        (cfg.title, _fit(d, cfg.title, 170, W - 2 * M, lnum), 1),  # 1: rule above
-    ]
-    boxes = [d.textbbox((0, 0), t, font=f, features=lnum) for t, f, _ in items]
+    band_h = 230 if color else 0
+    if color:
+        d.rectangle([0, 0, W, band_h], fill=accent)
+        wd = now.strftime("%A").upper()
+        f = _cover_font(120)
+        b = d.textbbox((0, 0), wd, font=f, features=lnum)
+        d.text(((W - (b[2] - b[0])) / 2 - b[0], (band_h - (b[3] - b[1])) / 2 - b[1]), wd, font=f,
+               fill=white, features=lnum)
+        items = [
+            (str(now.day), _fit(d, str(now.day), 1150, W - 2 * M, lnum), accent, 0),
+            (f"{now:%B} {now.year}", _fit(d, f"{now:%B} {now.year}", 210, W - 2 * M, lnum), ink, 0),
+            (cfg.title, _fit(d, cfg.title, 170, W - 2 * M, lnum), accent, 1),
+        ]
+        top = band_h + 60
+    else:
+        items = [
+            (now.strftime("%A").upper(), _cover_font(110), 0, 0),
+            (str(now.day), _fit(d, str(now.day), 1150, W - 2 * M, lnum), 0, 0),
+            (f"{now:%B} {now.year}", _fit(d, f"{now:%B} {now.year}", 210, W - 2 * M, lnum), 0, 0),
+            (cfg.title, _fit(d, cfg.title, 170, W - 2 * M, lnum), 0, 1),
+        ]
+        d.rectangle([M, M, W - M, M + 12], fill=0)
+        top = M + 12 + 46
+    boxes = [d.textbbox((0, 0), t, font=f, features=lnum) for t, f, _, _ in items]
     heights = [b[3] - b[1] for b in boxes]
-    top, bottom = M + 12 + 46, H - M - 12 - 46
+    bottom = H - M - 12 - 46
     rule_gap = 48
-    gap = ((bottom - top) - sum(heights) - 2 * rule_gap) / 3
-
-    d.rectangle([M, M, W - M, M + 12], fill=0)
+    gap = ((bottom - top) - sum(heights) - 2 * rule_gap) / max(1, len(items) - 1)
     y = top
-    for i, ((text, font, rule), box, h) in enumerate(zip(items, boxes, heights)):
+    for i, ((text, font, fill, rule), box, h) in enumerate(zip(items, boxes, heights)):
         if rule:
-            d.rectangle([M, y + rule_gap - 3, W - M, y + rule_gap + 3], fill=0)
+            d.rectangle([M, y + rule_gap - 3, W - M, y + rule_gap + 3], fill=accent if color else 0)
             y += 2 * rule_gap
-        d.text(((W - (box[2] - box[0])) / 2 - box[0], y - box[1]), text, font=font, fill=0,
+        d.text(((W - (box[2] - box[0])) / 2 - box[0], y - box[1]), text, font=font, fill=fill,
                features=lnum)
-        y += h + (gap if i < 2 else 0)
-    d.rectangle([M, H - M - 12, W - M, H - M], fill=0)
+        y += h + (gap if i < len(items) - 2 else 0)
+    d.rectangle([M, H - M - 12, W - M, H - M], fill=accent if color else 0)
     out = io.BytesIO()
-    im.save(out, "JPEG", quality=88)
+    im.save(out, "JPEG", quality=90)
     return out.getvalue()

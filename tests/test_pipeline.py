@@ -437,3 +437,63 @@ def test_passing_mention_does_not_make_a_story_regional():
                 html="<p>" + "The airport handles flights to the Gulf. " + "Other words here. " * 80 + "</p>")
     Editor(cfg).score(a)
     assert a.section == "Cloud & Tech · Global"
+
+
+def test_inbox_article_keeps_inline_colour_image_and_no_links(tmp_path):
+    from email.message import EmailMessage
+
+    from bhushir_daily import clean
+    from bhushir_daily.config import InboxConfig, InboxRule
+    from bhushir_daily.sources.inbox import fetch_inbox
+
+    buf = io.BytesIO()
+    PILImage.new("RGB", (600, 300), (200, 30, 30)).save(buf, "PNG")
+    m = EmailMessage()
+    m["From"], m["Subject"] = "App Economy Insights <appeconomyinsights@substack.com>", "Earnings breakdown"
+    m["Date"], m["Message-ID"] = "Tue, 01 Dec 2026 05:00:00 +0000", "<p1@example.com>"
+    text = "<p>" + "Cloud revenue grew while margins expanded across the segment. " * 12 + "</p>"
+    m.set_content("plain")
+    m.add_alternative(f'<div>{text}<img src="cid:chart1" width="600" height="300"/>'
+                      f'<p>Read <a href="https://x.substack.com/p/y">online</a>.</p>{text}</div>', subtype="html")
+    m.get_payload()[1].add_related(buf.getvalue(), maintype="image", subtype="png", cid="<chart1>")
+    (tmp_path / "aei.eml").write_bytes(bytes(m))
+
+    clean.configure(color_images=True, links=False)
+    try:
+        cfg = Config(inbox=InboxConfig(enabled=True, eml_dir=str(tmp_path), rules=[
+            InboxRule(sender="appeconomyinsights", name="AppEconomyInsights")]))
+        (a,) = fetch_inbox(cfg, datetime.now(timezone.utc), set())
+        assert a.images == [] and "<img" not in a.html  # text only until printed
+        a.embed_images()
+        assert len(a.images) == 1 and f'src="{a.images[0].file_name}"' in a.html
+        assert PILImage.open(io.BytesIO(a.images[0].data)).mode == "RGB"  # colour kept
+        assert "<a " not in a.html
+    finally:
+        clean.configure(color_images=False, links=True)
+
+
+def test_color_markets_page_has_charts_and_colours():
+    from bhushir_daily.markets import parse_sheet_csv, render_color
+
+    csv_text = ("Group,Ticker,Name,Symbol,Last,Day %,1M %,3M %,History\n"
+                "My holdings,AMZN,Amazon,NASDAQ:AMZN,254.52,-1.65,4.4,-2.02,\"250,252,249,255,254.52\"\n"
+                "Benchmarks,TASI,Saudi Tadawul,TADAWUL:TASI,10223.76,0.15,3.05,-8.38,\n")
+    groups = parse_sheet_csv(csv_text)
+    assert groups["My holdings"][0].history == [250, 252, 249, 255, 254.52]
+    html, images = render_color(groups)
+    assert len(images) == 1 and images[0].media_type == "image/png"  # TASI has no history: no chart
+    assert 'class="chg down"' in html and 'class="up"' in html and 'class="down"' in html
+    assert ">AMZN<" in html and "Amazon" in html
+
+
+def test_color_theme_cover_and_css(tmp_path):
+    cfg = Config(title="Bhushir Daily", theme="color", section_order=["Cloud & Tech · Global"])
+    arts = [_article("Lead", "Cloud & Tech · Global"), _article("Second", "Cloud & Tech · Global")]
+    now = datetime(2026, 12, 5, 6, 30, tzinfo=ZoneInfo("Asia/Dubai"))
+    out = build_epub(arts, cfg, now, 1, tmp_path / "p.epub")
+    with zipfile.ZipFile(out) as z:
+        css = z.read("EPUB/style/paper.css").decode()
+        front = z.read("EPUB/front.xhtml").decode()
+        cover = PILImage.open(io.BytesIO(z.read("EPUB/images/cover.jpg")))
+    assert ".up { color" in css and cover.mode == "RGB"
+    assert "background-color: #1f4e8c" in front  # first section's accent band

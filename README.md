@@ -1,5 +1,19 @@
 # Bhushir Daily
 
+**iPad mini edition.** This repo is the colour edition of Bhushir Daily, read in the Kindle
+app on an iPad mini. It started as a copy of the e-ink `bhushir-daily` and differs in:
+
+- colour photos at iPad resolution (`color_images`, `max_image_width: 1400`), including the
+  images in paid Substack and Bloomberg newsletter emails
+- no links out to websites anywhere (`links: false`): distraction-free reading
+- a colour theme (`theme: color`): section colour bands, the lead story's photo on the
+  front page, and a colour date-first cover
+- a colour markets page (`markets.style: color`): green/red changes and a 3-month chart per
+  ticker, from the Google Sheet "Bhushir Daily iPad – Markets" (it has a History column)
+- `KINDLE_EMAIL` is the iPad Kindle app's Send-to-Kindle address; it runs as its own
+  container (`bhushir-daily-ipad`)
+
+
 A personal morning newspaper for Kindle. Every morning it gathers the day's stories
 from Bloomberg, Gulf and Indian news sites, economics and AI writers, long-form
 magazines and your Substacks. It picks what fits a 30-minute read and typesets it

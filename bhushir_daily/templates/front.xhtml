@@ -9,7 +9,8 @@
 
 {% if lead %}
 <div class="lead">
-  <p class="kicker">{{ lead.section }}</p>
+  {% if theme == "color" and lead.images %}<img class="lead-photo" src="{{ lead.images[0].file_name }}" alt=""/>{% endif %}
+  <p class="kicker"{% if accent(lead.section) %} style="color: {{ accent(lead.section) }}"{% endif %}>{{ lead.section }}</p>
   <h2><a href="{{ lead_href }}">{{ lead.title }}</a></h2>
   <p class="summary">{{ lead.summary }}</p>
   <p class="meta">{{ lead.source }}{% if lead.author %}, {{ lead.author }}{% endif %} &#183; {{ lead.reading_minutes }} min read &#183; <a href="{{ lead_href }}">Read on</a></p>
@@ -21,7 +22,7 @@
 {% endif %}
 
 {% for section in sections %}
-<p class="section-head">{{ section.name }}</p>
+<p class="section-head"{% if accent(section.name) %} style="background-color: {{ accent(section.name) }}; color: #ffffff; border-color: {{ accent(section.name) }}"{% endif %}>{{ section.name }}</p>
 {% for item in section.entries %}
 <div class="brief">
   <h3><a href="{{ item.href }}">{{ item.article.title }}</a></h3>

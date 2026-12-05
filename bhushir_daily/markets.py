@@ -11,6 +11,8 @@ a fetch fails, the cached quote is shown with its date instead of a blank row.
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import logging
 import time
@@ -44,6 +46,7 @@ class Quote:
     as_of: str  # ISO date of the last close
     stale: bool = False
     ticker: str = ""  # short display ticker; defaults to the symbol without "^"
+    history: list[float] | None = None  # daily closes, oldest first (for charts)
 
     @classmethod
     def from_cache(cls, d: dict) -> "Quote":
@@ -53,6 +56,7 @@ class Quote:
         for k in ("day_pct", "month_pct", "three_month_pct"):
             data.setdefault(k, None)
         data.pop("ticker", None)
+        data.pop("history", None)
         return cls(**data)
 
 
@@ -174,10 +178,11 @@ def parse_sheet_csv(text: str) -> dict[str, list[Quote]]:
         if last is None:
             log.warning("markets sheet: no price for %s (%s)", row.get("Ticker"), row.get("Symbol"))
             continue
+        hist = [v for v in (num(x) for x in (row.get("History") or "").split(",")) if v is not None]
         q = Quote(symbol=row.get("Symbol") or row.get("Ticker") or "", name=row.get("Name") or "",
                   currency="", last=last, day_pct=num(row.get("Day %")),
                   month_pct=num(row.get("1M %")), three_month_pct=num(row.get("3M %")),
-                  as_of=today, ticker=row.get("Ticker") or "")
+                  as_of=today, ticker=row.get("Ticker") or "", history=hist or None)
         groups.setdefault(row.get("Group") or "Markets", []).append(q)
     return groups
 
@@ -271,3 +276,81 @@ def render(groups: dict[str, list[Quote]]) -> tuple[str, list[Image]]:
         note += f" * Not updated today; last data from {', '.join(sorted(stale_dates))}."
     parts.append(f'<p class="mkt-note">{note}</p>')
     return "\n".join(parts), []
+
+
+# -- colour edition (iPad) ---------------------------------------------------
+
+UP, DOWN, FLAT = (22, 128, 61), (200, 40, 40), (110, 110, 110)
+
+
+def color_chart(values: list[float], w: int = 300, h: int = 78) -> bytes | None:
+    """A 3-month price line: green if the period is up, red if down, with a soft
+    fill and a dotted line at the starting level. Drawn large, then downsampled."""
+    from PIL import Image as PILImage, ImageDraw
+
+    if not values or len(values) < 2:
+        return None
+    k = 3
+    W, H, pad = w * k, h * k, 4 * k
+    color = UP if values[-1] >= values[0] else DOWN
+    im = PILImage.new("RGB", (W, H), (255, 255, 255))
+    d = ImageDraw.Draw(im, "RGBA")
+    lo, hi = min(values), max(values)
+    span = (hi - lo) or 1
+    pts = [(pad + i * (W - 2 * pad) / (len(values) - 1), H - pad - (v - lo) / span * (H - 2 * pad))
+           for i, v in enumerate(values)]
+    d.polygon(pts + [(pts[-1][0], H - pad), (pts[0][0], H - pad)], fill=color + (38,))
+    base_y = pts[0][1]
+    for x in range(pad, W - pad, 8 * k):
+        d.line([(x, base_y), (x + 3 * k, base_y)], fill=(150, 150, 150, 255), width=k)
+    d.line(pts, fill=color + (255,), width=2 * k, joint="curve")
+    r = 4 * k
+    d.ellipse([pts[-1][0] - r, pts[-1][1] - r, pts[-1][0] + r, pts[-1][1] + r], fill=color + (255,))
+    im = im.resize((w, h), PILImage.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def _cls(p: float | None) -> str:
+    if p is None or round(p, 2) == 0:
+        return "flat"
+    return "up" if p > 0 else "down"
+
+
+def render_color(groups: dict[str, list[Quote]]) -> tuple[str, list[Image]]:
+    """Colour markets page: one row per ticker with coloured changes and a 3-month chart."""
+    images: list[Image] = []
+    parts, stale_dates = [], set()
+    for group, rows in groups.items():
+        if not rows:
+            continue
+        parts.append(f'<p class="mkt-group">{escape(group)}</p>')
+        parts.append('<table class="mkt mkt-color"><tr><th class="l">Ticker</th><th>Last</th><th>Day</th>'
+                     '<th>1M</th><th>3M</th><th class="c">3 months</th></tr>')
+        for q in rows:
+            chart = ""
+            png = color_chart(q.history or [])
+            if png:
+                name = "images/chart-" + hashlib.sha1((q.symbol or q.name).encode()).hexdigest()[:10] + ".png"
+                images.append(Image(file_name=name, data=png, media_type="image/png"))
+                chart = f'<img class="chart" src="{name}" alt=""/>'
+            if q.stale:
+                stale_dates.add(q.as_of)
+            parts.append(
+                f'<tr><td class="l"><span class="tk">{escape(q.ticker or display_ticker(q.symbol))}</span>'
+                f'{"*" if q.stale else ""}<br/><span class="nm">{escape(q.name)}</span></td>'
+                f'<td class="px">{_fmt_price(q)}</td>'
+                f'<td><span class="chg {_cls(q.day_pct)}">{_fmt_pct(q.day_pct, 2)}</span></td>'
+                f'<td class="{_cls(q.month_pct)}">{_fmt_pct(q.month_pct)}</td>'
+                f'<td class="{_cls(q.three_month_pct)}">{_fmt_pct(q.three_month_pct)}</td>'
+                f'<td class="c">{chart}</td></tr>')
+        parts.append("</table>")
+    if not parts:
+        return "", []
+    note = ("Last close for each market. Day: change from the previous close. 1M, 3M: change over one "
+            "and three months. Charts: three months of daily closes; dotted line = starting level.")
+    if stale_dates:
+        note += f" * Not updated today; last data from {', '.join(sorted(stale_dates))}."
+    parts.append(f'<p class="mkt-note">{note}</p>')
+    return "\n".join(parts), images
