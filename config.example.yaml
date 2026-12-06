@@ -79,7 +79,7 @@ inbox:
       auto_section: false
       priority: 5
       # Skip the weekly round-up (its stories already arrived one by one) and invitations.
-      skip_subjects: [", and more$", "^Be Part of", "\\\\bwebinar\\\\b", "\\\\bRSVP\\\\b"]
+      skip_subjects: [", and more$", "^Be Part of", "\\bwebinar\\b", "\\bRSVP\\b"]
     - sender: appeconomyinsights
       name: AppEconomyInsights
       mode: article
