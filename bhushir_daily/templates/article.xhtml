@@ -8,6 +8,7 @@
 {{ body | safe }}
 </div>
 <p class="end">&#9632;</p>
+{% if show_links and article.web_link %}<p class="readon"><a href="{{ article.web_link }}">Read the full article on {{ article.web_host }} &#8250;</a></p>{% endif %}
 <p class="article-foot">
-  {% if next_href %}<a href="{{ next_href }}">Next: {{ next_title }}</a> &#160;|&#160; {% endif %}{% if back_href %}<a href="{{ back_href }}">{{ back_title }}</a> &#160;|&#160; {% endif %}<a href="front.xhtml">Front page</a>{% if show_links and article.url.startswith('http') %} &#160;|&#160; <a href="{{ article.url }}">Original</a>{% endif %}
+  {% if next_href %}<a href="{{ next_href }}">Next: {{ next_title }}</a> &#160;|&#160; {% endif %}{% if back_href %}<a href="{{ back_href }}">{{ back_title }}</a> &#160;|&#160; {% endif %}<a href="front.xhtml">Front page</a>
 </p>

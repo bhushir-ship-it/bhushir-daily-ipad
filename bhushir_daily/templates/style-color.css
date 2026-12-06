@@ -27,3 +27,8 @@ table.mkt-color img.chart { width: 9em; height: auto; display: inline; margin: 0
 /* "Newsletter" tag on preview emails */
 .byline .label { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;
   border: 1px solid #94a3b8; padding: 0 0.3em; }
+
+/* "Read the full article on ..." */
+.readon { text-align: center; font-size: 0.9em; margin: 0.4em 0 1em; }
+.readon a { color: #1f4e8c; border: 1px solid #1f4e8c; padding: 0.2em 0.6em; }
+.brief h3 a { color: inherit; text-decoration: underline; text-decoration-color: #94a3b8; }

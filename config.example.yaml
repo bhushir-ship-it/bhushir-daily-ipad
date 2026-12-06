@@ -5,11 +5,12 @@
 title: Bhushir Daily
 tagline: All the news I actually read
 timezone: Asia/Dubai              # GST, GMT+4. IANA name, used for the masthead date
-lookback_hours: 26                # default window for new posts (feeds can override)
+lookback_hours: 24                # everything published in the last 24 hours
 images: true                      # false makes a smaller, text-only paper
 max_image_width: 1400             # iPad mini screen: sharp, full-width photos
 color_images: true                # keep photos and newsletter charts in colour
-links: false                      # distraction-free: nothing opens a web browser
+links: false                      # no links inside the article text
+source_links: true                # one "Read the full article on <site>" link per article; headlines are tappable
 theme: color                      # section colours, lead photo, colour cover
 
 output_dir: output                # EPUBs are kept here (relative to this file)
@@ -22,8 +23,15 @@ layout: by_source
 section_order:
   - WSJ
   - Bloomberg
-  - AppEconomyInsights
   - The Ken
+  - AppEconomyInsights
+  - Axios
+  - Semafor
+  - MIT Technology Review
+  - DCD
+  - AWS News Blog
+  - Economy Middle East
+  - Wamda
   - Morning Brew
   - The Neuron
   - Saved                         # anything else you saved to Readwise Reader
@@ -126,25 +134,101 @@ markets:
   sheet_csv_url: ""               # the published CSV link of "Bhushir Daily iPad – Markets"
 
 # --------------------------------------------------------------------------
-# Feeds: only your providers. (Everything else comes from the inbox above.)
+# Feeds: everything from the last 24 hours. Free sources print in full;
+# Bloomberg's free feeds are headlines with summaries and a link.
 feeds:
+  - url: https://feeds.bloomberg.com/markets/news.rss
+    name: "Bloomberg"
+    section: Bloomberg
+    max_articles: 40
+    brief_only: true              # headline + summary; full article via the link
+    full_text: false              # never fetch the (paywalled) article pages
+
+  - url: https://feeds.bloomberg.com/technology/news.rss
+    name: "Bloomberg"
+    section: Bloomberg
+    max_articles: 40
+    brief_only: true              # headline + summary; full article via the link
+    full_text: false              # never fetch the (paywalled) article pages
+
+  - url: https://feeds.bloomberg.com/industries/news.rss
+    name: "Bloomberg"
+    section: Bloomberg
+    max_articles: 40
+    brief_only: true              # headline + summary; full article via the link
+    full_text: false              # never fetch the (paywalled) article pages
+
+  - url: https://feeds.bloomberg.com/economics/news.rss
+    name: "Bloomberg"
+    section: Bloomberg
+    max_articles: 40
+    brief_only: true              # headline + summary; full article via the link
+    full_text: false              # never fetch the (paywalled) article pages
+
+  - url: https://feeds.bloomberg.com/politics/news.rss
+    name: "Bloomberg"
+    section: Bloomberg
+    max_articles: 40
+    brief_only: true              # headline + summary; full article via the link
+    full_text: false              # never fetch the (paywalled) article pages
+
+  - url: https://feeds.bloomberg.com/bview/news.rss
+    name: "Bloomberg"
+    section: Bloomberg
+    max_articles: 40
+    brief_only: true              # headline + summary; full article via the link
+    full_text: false              # never fetch the (paywalled) article pages
+
+  - url: https://api.axios.com/feed/
+    name: "Axios"
+    section: Axios
+    max_articles: 60
+
+  - url: https://www.semafor.com/rss.xml
+    name: "Semafor"
+    section: Semafor
+    max_articles: 60
+
+  - url: https://www.technologyreview.com/feed/
+    name: "MIT Technology Review"
+    section: MIT Technology Review
+    max_articles: 20
+
+  - url: https://www.datacenterdynamics.com/en/rss/
+    name: "DCD"
+    section: DCD
+    max_articles: 30
+
+  - url: https://aws.amazon.com/blogs/aws/feed/
+    name: "AWS News Blog"
+    section: AWS News Blog
+    max_articles: 10
+
+  - url: https://economymiddleeast.com/feed/
+    name: "Economy Middle East"
+    section: Economy Middle East
+    max_articles: 20
+
+  - url: https://www.wamda.com/feed
+    name: "Wamda"
+    section: Wamda
+    max_articles: 20
+
   - url: https://www.morningbrew.com/feed.xml
     name: "Morning Brew"
     section: Morning Brew
-    max_articles: 10
+    max_articles: 20
 
   - url: https://rss.beehiiv.com/feeds/N4eCstxvgX.xml
     name: "The Neuron"
     section: The Neuron
-    max_articles: 2
+    max_articles: 5
 
-  # AppEconomyInsights' free posts; paid posts arrive by email. The same post by
-  # both routes is printed once.
   - url: https://www.appeconomyinsights.com/feed
     name: "AppEconomyInsights"
     section: AppEconomyInsights
-    max_articles: 2
-    lookback_hours: 48
+    max_articles: 5
+    # free posts; paid posts arrive by email (the same post is printed once)
 
 # Leave this section as it is. The names below (KINDLE_EMAIL, SMTP_USER, SMTP_PASSWORD)
 # are labels, not values: your real Kindle address, Gmail address and app password

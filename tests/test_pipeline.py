@@ -628,3 +628,37 @@ def test_podcast_emails_are_detected():
     assert is_podcast("New episode: markets", "<p>Short note.</p>")
     story = "<p>" + "A long newsletter essay about Gulf data centers. " * 80 + "</p>"
     assert not is_podcast("The Gulf's data-center race", story)
+
+
+def test_newsletter_gets_link_to_full_article(tmp_path):
+    from bhushir_daily.sources.inbox import fetch_inbox, original_link
+
+    html = ("<p><a href='https://www.example-news.com/account/newsletters/tech'>Sign up</a></p>"
+            "<p><a href='https://x.com/examplenews'>Follow</a></p>"
+            "<p><a href='https://www.example-news.com/news/articles/2026-12-06/gulf-cloud?cmpid=nl'>Read the full story</a></p>")
+    assert original_link(html, "example-news.com") == \
+        "https://www.example-news.com/news/articles/2026-12-06/gulf-cloud?cmpid=nl"
+
+    para = "<p>" + "Gulf cloud spending rose again this quarter as data centers expanded. " * 6 + "</p>"
+    _eml(tmp_path, "nl", "Wire <noreply@news.example-wire.com>", "Gulf cloud race",
+         f"{para}<p><a href='https://www.example-wire.com/news/gulf-cloud'>Read more</a></p>{para}")
+    (a,) = fetch_inbox(_inbox_cfg(tmp_path), datetime.now(timezone.utc), set())
+    assert a.url.startswith("email:") and a.web_link == "https://www.example-wire.com/news/gulf-cloud"
+    assert a.web_host == "example-wire.com"
+
+
+def test_source_links_render_read_on_link_but_body_stays_link_free(tmp_path):
+    cfg = Config(title="Bhushir Daily", layout="by_source", section_order=["Bloomberg"],
+                 links=False, source_links=True)
+    a = _article("Newsletter story", "Bloomberg")
+    a.url, a.link = "email:abc", "https://www.bloomberg.com/news/newsletters/x"
+    head = Article(title="A Bloomberg headline here", url="https://www.bloomberg.com/news/articles/y",
+                   source="Bloomberg", section="Bloomberg", html="<p>x</p>", summary="x", brief_only=True)
+    out = build_epub([a, _article("Other", "Bloomberg")], cfg,
+                     datetime(2026, 12, 6, 6, 30, tzinfo=ZoneInfo("Asia/Dubai")), 1, tmp_path / "p.epub",
+                     briefs=[head])
+    with zipfile.ZipFile(out) as z:
+        pages = {n: z.read(n).decode() for n in z.namelist() if n.endswith(".xhtml")}
+    article_page = next(v for v in pages.values() if "Newsletter story" in v and "article-body" in v)
+    assert "Read the full article on bloomberg.com" in article_page
+    assert 'href="https://www.bloomberg.com/news/articles/y"' in pages["EPUB/h00.xhtml"]

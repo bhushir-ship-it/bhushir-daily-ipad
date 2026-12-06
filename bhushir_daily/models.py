@@ -36,6 +36,18 @@ class Article:
     score: float = 0.0
     also_in: list[str] = field(default_factory=list)  # other sources that ran the same story
     label: str | None = None  # e.g. "Newsletter": shown next to the source
+    link: str | None = None  # the full article on the web (when url isn't one, e.g. emails)
+
+    @property
+    def web_link(self) -> str | None:
+        if self.link:
+            return self.link
+        return self.url if self.url.startswith("http") else None
+
+    @property
+    def web_host(self) -> str:
+        from urllib.parse import urlparse
+        return (urlparse(self.web_link or "").hostname or "").removeprefix("www.")
     # Re-cleans the body with images embedded. Only run for printed articles,
     # so the paper doesn't download images for stories the editor drops.
     finalize: Callable[[], tuple[str, list[Image]]] | None = field(default=None, repr=False)

@@ -7,7 +7,7 @@
 {% if cat %}<p class="mkt-group"{% if accent(section) %} style="color: {{ accent(section) }}; border-color: {{ accent(section) }}"{% endif %}>{{ cat }}</p>{% endif %}
 {% for a in items %}
 <div class="brief">
-  <h3>{{ a.title }}</h3>
+  <h3>{% if show_links and a.web_link %}<a href="{{ a.web_link }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</h3>
   {% if a.summary %}<p class="summary">{{ a.summary }}</p>{% endif %}
 </div>
 {% endfor %}

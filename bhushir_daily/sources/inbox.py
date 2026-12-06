@@ -170,6 +170,29 @@ def is_podcast(subject: str, html: str) -> bool:
     return (talky and audio and words < 700) or (PODCAST_WORDS.search(subject) is not None and words < 350)
 
 
+NOT_ARTICLE = re.compile(r"(account|newsletters?/?(\?|$)|subscribe|unsubscribe|login|signin|sign-in|"
+                         r"preferences|privacy|terms|/help|mailto:|facebook|twitter|x\.com|linkedin|instagram)", re.I)
+
+
+def original_link(html: str, domain: str) -> str | None:
+    """The web version of a newsletter: the first link to the publisher's own
+    site that isn't an account, sign-up or social link."""
+    from urllib.parse import urlparse
+
+    soup = BeautifulSoup(html, "lxml")
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        host = (urlparse(href).hostname or "").lower()
+        if href.startswith("http") and (host == domain or host.endswith("." + domain)) and not NOT_ARTICLE.search(href):
+            return href
+    return None
+
+
+def _sender_domain(msg: EmailMessage) -> str:
+    host = parseaddr(msg.get("From", ""))[1].split("@")[-1].lower()
+    return ".".join(host.split(".")[-2:])
+
+
 def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | None:
     title = _subject(msg)
     full_html = _html_body(msg)
@@ -203,6 +226,7 @@ def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | 
         longform=rule.longform,
         finalize=finalize,
         label=rule.label,
+        link=original_link(full_html, rule.link_domain or _sender_domain(msg)),
     )
 
 

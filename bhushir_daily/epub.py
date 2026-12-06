@@ -167,7 +167,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
             body=a.html,
             paper_title=cfg.title,
             date_short=date_short,
-            show_links=cfg.links,
+            show_links=cfg.links or cfg.source_links,
             published=a.published.astimezone(now.tzinfo).strftime("%b %-d, %-I:%M %p") if a.published else None,
             next_href=hrefs[id(nxt)] if nxt else first_after,
             next_title=nxt.title if nxt else ("In Brief" if first_after else None),
@@ -195,7 +195,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
                 hp = epub.EpubHtml(title=f"{name}: headlines", file_name=headline_hrefs[name], lang="en")
                 hp.content = _page(name, _env.get_template("headlines.xhtml").render(
                     paper_title=cfg.title, date_short=date_short, section=name, groups=cats,
-                    count=len(heads)))
+                    count=len(heads), show_links=cfg.links or cfg.source_links))
                 hp.add_item(css)
                 book.add_item(hp)
                 spine.append(hp)
@@ -227,7 +227,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
                 body=a.html,
                 paper_title=cfg.title,
                 date_short=date_short,
-                show_links=cfg.links,
+                show_links=cfg.links or cfg.source_links,
                 published=a.published.astimezone(now.tzinfo).strftime("%b %-d, %-I:%M %p") if a.published else None,
                 next_href=brief_hrefs[id(nxt)] if nxt else None,
                 next_title=nxt.title if nxt else None,
