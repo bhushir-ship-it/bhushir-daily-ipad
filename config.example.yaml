@@ -26,6 +26,7 @@ section_order:
   - The Ken
   - Morning Brew
   - The Neuron
+  - Saved                         # anything else you saved to Readwise Reader
 long_read_section: The Long Read
 
 budget:
@@ -57,6 +58,7 @@ inbox:
       section: Bloomberg
       auto_section: false
       priority: 5
+      label: Newsletter           # a preview: full articles come from Readwise Reader
     - sender: interactive.wsj.com
       name: WSJ
       mode: index                 # "In Today's Paper": every headline, grouped by WSJ's own sections
@@ -74,10 +76,11 @@ inbox:
       priority: 4
     - sender: the-ken.com
       name: The Ken
-      mode: article               # subscriber emails carry the full story
+      mode: article               # the email preview of the day's story
       section: The Ken
       auto_section: false
       priority: 5
+      label: Newsletter
       # Skip the weekly round-up (its stories already arrived one by one) and invitations.
       skip_subjects: [", and more$", "^Be Part of", "\\bwebinar\\b", "\\bRSVP\\b"]
     - sender: appeconomyinsights
@@ -86,6 +89,24 @@ inbox:
       section: AppEconomyInsights
       auto_section: false
       priority: 5
+
+# --------------------------------------------------------------------------
+# Readwise Reader: full paid articles you chose. Save an article to Reader while
+# reading it logged in (iPad/iPhone: Share > Reader; Mac/PC: Reader browser
+# extension). The next morning's paper prints it in full, filed under its
+# provider. Needs READWISE_TOKEN in .env (readwise.io/access_token).
+readwise:
+  enabled: true
+  token_env: READWISE_TOKEN
+  lookback_hours: 26              # articles saved since yesterday's paper
+  sections:                       # site -> section; others go to "Saved"
+    bloomberg.com: Bloomberg
+    wsj.com: WSJ
+    the-ken.com: The Ken
+    appeconomyinsights.com: AppEconomyInsights
+    morningbrew.com: Morning Brew
+    theneurondaily.com: The Neuron
+  default_section: Saved
 
 # Bloomberg via Calibre: off. Bloomberg now comes from your newsletters above.
 bloomberg:

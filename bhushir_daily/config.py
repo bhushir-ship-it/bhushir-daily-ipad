@@ -51,6 +51,8 @@ class InboxRule:
     only_subjects: list[str] = field(default_factory=list)  # regexes: if set, only these emails
     link_pattern: str | None = None  # index mode: regex a headline link must match
     footer_markers: list[str] = field(default_factory=list)  # cut the email at the first of these
+    skip_podcasts: bool = True  # drop emails that are mainly a link to an audio episode
+    label: str | None = None  # shown next to the source, e.g. "Newsletter" for preview emails
 
 
 @dataclass
@@ -66,6 +68,23 @@ class InboxConfig:
     lookback_hours: int = 26
     eml_dir: str | None = None  # read .eml files from a folder instead (testing)
     rules: list[InboxRule] = field(default_factory=list)
+
+
+@dataclass
+class ReadwiseConfig:
+    """Articles you saved to Readwise Reader (full text as you saw it, logged in),
+    fetched through Reader's official API with your personal access token."""
+
+    enabled: bool = False
+    token_env: str = "READWISE_TOKEN"
+    lookback_hours: int = 26  # articles saved within this window
+    # Site -> section, matched against the article's web address. Unmatched
+    # articles go to default_section.
+    sections: dict[str, str] = field(default_factory=dict)
+    default_section: str = "Saved"
+    locations: list[str] = field(default_factory=lambda: ["new", "later", "shortlist"])  # not "feed" or "archive"
+    categories: list[str] = field(default_factory=lambda: ["article"])
+    priority: int = 5
 
 
 @dataclass
@@ -146,6 +165,7 @@ class Config:
     feeds: list[FeedConfig] = field(default_factory=list)
     bloomberg: BloombergConfig = field(default_factory=BloombergConfig)
     inbox: InboxConfig = field(default_factory=InboxConfig)
+    readwise: ReadwiseConfig = field(default_factory=ReadwiseConfig)
     budget: BudgetConfig = field(default_factory=BudgetConfig)
     markets: MarketsConfig = field(default_factory=MarketsConfig)
     email: EmailConfig = field(default_factory=EmailConfig)
@@ -169,11 +189,12 @@ def load_config(path: str | Path) -> Config:
     inbox_raw = raw.pop("inbox", None) or {}
     inbox_raw["rules"] = [InboxRule(**r) for r in inbox_raw.get("rules", []) or []]
     inbox = InboxConfig(**inbox_raw)
+    readwise = ReadwiseConfig(**(raw.pop("readwise", None) or {}))
     markets = MarketsConfig(**(raw.pop("markets", None) or {}))
     email = EmailConfig(**(raw.pop("email", None) or {}))
 
     cfg = Config(feeds=feeds, bloomberg=bloomberg, budget=budget, markets=markets,
-                 email=email, inbox=inbox, **raw)
+                 email=email, inbox=inbox, readwise=readwise, **raw)
     # Relative paths in the config are relative to the config file, not the cwd,
     # so cron and Docker can run the app from anywhere.
     cfg.output_dir = (base / cfg.output_dir).resolve()

@@ -155,9 +155,28 @@ def _image_fetcher(msg: EmailMessage):
     return fetch
 
 
+PODCAST_WORDS = re.compile(r"\b(podcast|episode|listen now|listen to|listen on|tune in)\b", re.I)
+AUDIO_LINKS = re.compile(r"(podcasts\.apple\.com|open\.spotify\.com/(episode|show)|\.mp3\b|omny\.fm|"
+                         r"megaphone\.fm|art19\.com|simplecast|/podcasts?/)", re.I)
+
+
+def is_podcast(subject: str, html: str) -> bool:
+    """An email that is mainly a pointer to an audio episode: talk of listening
+    or episodes (in the subject or the opening), audio links, and little text."""
+    text = BeautifulSoup(html, "lxml").get_text(" ", strip=True)
+    words = len(text.split())
+    talky = bool(PODCAST_WORDS.search(subject) or PODCAST_WORDS.search(text[:600]))
+    audio = bool(AUDIO_LINKS.search(html))
+    return (talky and audio and words < 700) or (PODCAST_WORDS.search(subject) is not None and words < 350)
+
+
 def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | None:
     title = _subject(msg)
-    raw = _cut_footer(_html_body(msg), rule.footer_markers or DEFAULT_FOOTERS)
+    full_html = _html_body(msg)
+    if rule.skip_podcasts and is_podcast(title, full_html):
+        log.info("inbox: skipping podcast email %r", title)
+        return None
+    raw = _cut_footer(full_html, rule.footer_markers or DEFAULT_FOOTERS)
     base = "https://mail.invalid/"
     # Text first (for scoring); images are fetched later, only if the story is printed.
     body = _strip_links(clean_html(raw, base, None, cfg.max_image_width)[0])
@@ -183,6 +202,7 @@ def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | 
         auto_section=rule.auto_section,
         longform=rule.longform,
         finalize=finalize,
+        label=rule.label,
     )
 
 

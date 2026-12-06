@@ -561,3 +561,70 @@ def test_by_source_front_page_follows_provider_order(tmp_path):
         front = z.read("EPUB/front.xhtml").decode()
     assert 'class="lead"' not in front
     assert front.index(">WSJ<") < front.index(">Bloomberg<") < front.index(">Morning Brew<")
+
+
+# --- readwise reader ----------------------------------------------------------
+
+def test_readwise_saved_articles_map_to_provider_sections(monkeypatch):
+    import requests
+
+    from bhushir_daily.config import ReadwiseConfig
+    from bhushir_daily.sources import readwise
+
+    now = datetime.now(timezone.utc)
+    body = "<p>" + "The full article text as saved while logged in. " * 40 + "</p>"
+    pages = [
+        {"results": [
+            {"id": "1", "url": "https://read.readwise.io/1", "source_url": "https://www.bloomberg.com/news/articles/x",
+             "title": "Full Bloomberg story", "category": "article", "location": "new",
+             "saved_at": now.isoformat(), "html_content": body, "site_name": "Bloomberg"},
+            {"id": "2", "url": "https://read.readwise.io/2", "source_url": "https://the-ken.com/story/y",
+             "title": "Full Ken story", "category": "article", "location": "later",
+             "saved_at": now.isoformat(), "html_content": body},
+            {"id": "3", "source_url": "https://example.com/feed-item", "title": "A feed item",
+             "category": "rss", "location": "feed", "saved_at": now.isoformat(), "html_content": body},
+        ], "nextPageCursor": "abc"},
+        {"results": [
+            {"id": "4", "source_url": "https://blog.example.org/post", "title": "Other saved post",
+             "category": "article", "location": "new", "saved_at": now.isoformat(), "html_content": body},
+            {"id": "5", "source_url": "https://www.wsj.com/articles/old", "title": "Saved last week",
+             "category": "article", "location": "new",
+             "saved_at": (now - timedelta(days=7)).isoformat(), "html_content": body},
+            {"id": "6", "parent_id": "1", "category": "highlight", "title": "a highlight"},
+        ], "nextPageCursor": None},
+    ]
+    calls = []
+
+    class Resp:
+        status_code, headers = 200, {}
+        def __init__(self, data): self.data = data
+        def json(self): return self.data
+        def raise_for_status(self): pass
+
+    def fake_get(self, url, params=None, headers=None, timeout=None):
+        calls.append(dict(params))
+        assert headers["Authorization"] == "Token test-token" and params["withHtmlContent"] == "true"
+        return Resp(pages[len(calls) - 1])
+
+    monkeypatch.setattr(requests.Session, "get", fake_get)
+    monkeypatch.setenv("READWISE_TOKEN", "test-token")
+    cfg = Config(images=False, readwise=ReadwiseConfig(enabled=True, sections={
+        "bloomberg.com": "Bloomberg", "the-ken.com": "The Ken", "wsj.com": "WSJ"}))
+    arts = readwise.fetch_readwise(cfg, set())
+    assert [(a.title, a.section, a.source) for a in arts] == [
+        ("Full Bloomberg story", "Bloomberg", "Bloomberg"),
+        ("Full Ken story", "The Ken", "The Ken"),
+        ("Other saved post", "Saved", "blog.example.org"),
+    ]
+    assert calls[1]["pageCursor"] == "abc" and arts[0].word_count > 300
+
+
+def test_podcast_emails_are_detected():
+    from bhushir_daily.sources.inbox import is_podcast
+
+    pod = ("<p>This week on the show we talk to a CEO about chips.</p>"
+           "<p><a href='https://podcasts.apple.com/us/podcast/x/id1'>Listen now</a></p>")
+    assert is_podcast("Odd Lots: The chip shortage returns", pod)
+    assert is_podcast("New episode: markets", "<p>Short note.</p>")
+    story = "<p>" + "A long newsletter essay about Gulf data centers. " * 80 + "</p>"
+    assert not is_podcast("The Gulf's data-center race", story)

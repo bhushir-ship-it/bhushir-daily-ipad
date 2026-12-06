@@ -26,6 +26,7 @@ from .epub import build_epub
 from .mailer import send_to_kindle
 from .sources.bloomberg import fetch_bloomberg
 from .sources.inbox import fetch_inbox
+from .sources.readwise import fetch_readwise
 from .sources.rss import fetch_feed
 from .state import State
 
@@ -104,6 +105,7 @@ def run_once(args, cfg) -> int:
     with ThreadPoolExecutor(max_workers=6) as pool:
         futures = [pool.submit(fetch_feed, f, cfg, since, seen) for f in cfg.feeds]
         inbox = pool.submit(fetch_inbox, cfg, since, seen) if cfg.inbox.enabled else None
+        saved = pool.submit(fetch_readwise, cfg, seen) if cfg.readwise.enabled else None
         bbg = None
         if cfg.bloomberg.enabled and not args.no_bloomberg:
             bbg = pool.submit(fetch_bloomberg, cfg, seen)
@@ -113,6 +115,8 @@ def run_once(args, cfg) -> int:
             articles.extend(bbg.result())
         if inbox:
             articles.extend(inbox.result())
+        if saved:
+            articles.extend(saved.result())
 
     # The same story can appear in two feeds; keep the first.
     unique, urls = [], set()

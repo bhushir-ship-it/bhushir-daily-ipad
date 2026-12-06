@@ -23,3 +23,7 @@ table.mkt-color img.chart { width: 9em; height: auto; display: inline; margin: 0
 .down { color: #c62828; }
 .flat { color: #64748b; }
 .chg.up, .chg.down { font-weight: bold; }
+
+/* "Newsletter" tag on preview emails */
+.byline .label { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;
+  border: 1px solid #94a3b8; padding: 0 0.3em; }

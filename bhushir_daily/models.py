@@ -35,6 +35,7 @@ class Article:
     category: str | None = None  # the source's own section, e.g. Bloomberg "Economics"
     score: float = 0.0
     also_in: list[str] = field(default_factory=list)  # other sources that ran the same story
+    label: str | None = None  # e.g. "Newsletter": shown next to the source
     # Re-cleans the body with images embedded. Only run for printed articles,
     # so the paper doesn't download images for stories the editor drops.
     finalize: Callable[[], tuple[str, list[Image]]] | None = field(default=None, repr=False)
