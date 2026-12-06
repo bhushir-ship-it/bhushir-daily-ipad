@@ -23,6 +23,7 @@ section_order:
   - WSJ
   - Bloomberg
   - AppEconomyInsights
+  - The Ken
   - Morning Brew
   - The Neuron
 long_read_section: The Long Read
@@ -41,6 +42,7 @@ skip_titles: ["\\bcartoon\\b", "crossword", "\\bquiz\\b", "horoscope", "\\bpuzzl
 #   WSJ (Outlook):      a rule that REDIRECTS (not "forwards") WSJ senders, so
 #                       the original sender is kept
 #   Substack:           change the account's email to the reader Gmail
+#   The Ken (Gmail):    filter from:info@the-ken.com -> forward
 # The paper logs in with the same app password it sends with, read-only.
 inbox:
   enabled: true
@@ -70,6 +72,14 @@ inbox:
       section: WSJ
       auto_section: false
       priority: 4
+    - sender: the-ken.com
+      name: The Ken
+      mode: article               # subscriber emails carry the full story
+      section: The Ken
+      auto_section: false
+      priority: 5
+      # Skip the weekly round-up (its stories already arrived one by one) and invitations.
+      skip_subjects: [", and more$", "^Be Part of", "\\\\bwebinar\\\\b", "\\\\bRSVP\\\\b"]
     - sender: appeconomyinsights
       name: AppEconomyInsights
       mode: article
