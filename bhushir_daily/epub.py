@@ -56,8 +56,15 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
     briefs: shown as headline + summary on the In Brief page.
     markets_html: the markets page body (see markets.render)."""
     briefs = briefs or []
+    by_source = cfg.layout == "by_source"
     order = list(cfg.section_order) + [cfg.long_read_section]
     sections = group_by_section(articles, order)
+    # by_source: headline-only items (e.g. WSJ's index) stay in their provider's
+    # section as a headlines page, instead of a shared "In Brief" page.
+    brief_groups = group_by_section(briefs, order) if by_source else {}
+    section_names = [n for n in dict.fromkeys(list(order) + list(sections) + list(brief_groups))
+                     if n in sections or n in brief_groups]
+    headline_hrefs = {name: f"h{i:02d}.xhtml" for i, name in enumerate(brief_groups)}
     ordered = [a for group in sections.values() for a in group]
     hrefs = {id(a): f"a{i:03d}.xhtml" for i, a in enumerate(ordered)}
 
@@ -93,6 +100,8 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
     long_reads = [a for a in ordered if a.section == cfg.long_read_section]
     lead = max(news, key=lambda a: a.score) if news else (ordered[0] if ordered else None)
     cover_list = ([lead] if lead else []) + [a for a in ordered if a is not lead]
+    if by_source:
+        lead = None  # the front page follows the provider order; no separate lead story
     book.set_cover("images/cover.jpg", render_cover(cfg, now, edition, cover_list), create_page=False)
 
     added_images: set[str] = set()
@@ -106,10 +115,12 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
 
     # Front page
     front_sections = []
-    for name, group in sections.items():
-        items = [{"article": a, "href": hrefs[id(a)]} for a in group if a is not lead]
-        if items:
-            front_sections.append({"name": name, "entries": items})
+    for name in section_names:
+        items = [{"article": a, "href": hrefs[id(a)]} for a in sections.get(name, []) if a is not lead]
+        heads = brief_groups.get(name, [])
+        if items or heads:
+            front_sections.append({"name": name, "entries": items, "headlines": heads[:5],
+                                   "headline_count": len(heads), "headlines_href": headline_hrefs.get(name)})
     front_html = _env.get_template("front.xhtml").render(
         title=cfg.title,
         tagline=cfg.tagline,
@@ -124,7 +135,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
         lead_href=hrefs[id(lead)] if lead else "",
         sections=front_sections,
         has_markets=bool(markets_html),
-        briefs=briefs,
+        briefs=[] if by_source else briefs,
         compiled_at=now.strftime("%-I:%M %p %Z").strip(),
         source_count=len(sources),
     )
@@ -147,7 +158,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
         toc.append(epub.Link("markets.xhtml", "Markets", "markets"))
 
     # Articles
-    first_after = "briefs.xhtml" if briefs else None
+    first_after = "briefs.xhtml" if briefs and not by_source else None
     pages: list[epub.EpubHtml] = []
     for i, a in enumerate(ordered):
         nxt = ordered[i + 1] if i + 1 < len(ordered) else None
@@ -159,7 +170,7 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
             show_links=cfg.links,
             published=a.published.astimezone(now.tzinfo).strftime("%b %-d, %-I:%M %p") if a.published else None,
             next_href=hrefs[id(nxt)] if nxt else first_after,
-            next_title=nxt.title if nxt else ("In Brief" if briefs else None),
+            next_title=nxt.title if nxt else ("In Brief" if first_after else None),
         )
         page = epub.EpubHtml(title=a.title, file_name=hrefs[id(a)], lang="en")
         page.content = _page(a.title, html)
@@ -167,16 +178,38 @@ def build_epub(articles: list[Article], cfg: Config, now: datetime, edition: int
         book.add_item(page)
         pages.append(page)
         add_images(a.images)
-    spine += pages
     page_by_id = {id(a): p for a, p in zip(ordered, pages)}
-    for name, group in sections.items():
-        toc.append((epub.Section(name, href=hrefs[id(group[0])]),
-                    [epub.Link(page_by_id[id(a)].file_name, a.title, f"l{id(a)}") for a in group]))
+    if not by_source:
+        spine += pages
+        for name, group in sections.items():
+            toc.append((epub.Section(name, href=hrefs[id(group[0])]),
+                        [epub.Link(page_by_id[id(a)].file_name, a.title, f"l{id(a)}") for a in group]))
+    else:
+        for name in section_names:
+            links = []
+            heads = brief_groups.get(name, [])
+            if heads:
+                cats: dict[str, list[Article]] = {}
+                for a in heads:
+                    cats.setdefault(a.category or "", []).append(a)
+                hp = epub.EpubHtml(title=f"{name}: headlines", file_name=headline_hrefs[name], lang="en")
+                hp.content = _page(name, _env.get_template("headlines.xhtml").render(
+                    paper_title=cfg.title, date_short=date_short, section=name, groups=cats,
+                    count=len(heads)))
+                hp.add_item(css)
+                book.add_item(hp)
+                spine.append(hp)
+                links.append(epub.Link(headline_hrefs[name], f"Today's headlines ({len(heads)})", f"h{name}"))
+            for a in sections.get(name, []):
+                spine.append(page_by_id[id(a)])
+                links.append(epub.Link(page_by_id[id(a)].file_name, a.title, f"l{id(a)}"))
+            first = headline_hrefs.get(name) or hrefs[id(sections[name][0])]
+            toc.append((epub.Section(name, href=first), links))
 
     # In brief. Briefs with a real body get their full text on pages at the
     # back, so tapping a headline stays in the paper instead of opening the
     # Kindle web browser. Headline-only briefs (teasers, link posts) aren't links.
-    if briefs:
+    if briefs and not by_source:
         full_briefs = [a for a in briefs if a.word_count >= cfg.budget.min_article_words]
         brief_hrefs = {id(a): f"b{i:03d}.xhtml" for i, a in enumerate(full_briefs)}
         entries = [{"article": a, "href": brief_hrefs.get(id(a))} for a in briefs]

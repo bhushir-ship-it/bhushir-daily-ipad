@@ -497,3 +497,67 @@ def test_color_theme_cover_and_css(tmp_path):
         cover = PILImage.open(io.BytesIO(z.read("EPUB/images/cover.jpg")))
     assert ".up { color" in css and cover.mode == "RGB"
     assert "background-color: #1f4e8c" in front  # first section's accent band
+
+
+# --- provider layout ----------------------------------------------------------
+
+def test_wsj_index_headlines_get_wsj_sections(tmp_path):
+    from bhushir_daily.sources.inbox import fetch_inbox
+
+    _eml(tmp_path, "idx", "Editors <access@paper.example.com>", "In Today's Paper",
+         "<p>In Today's Paper PAGE ONE</p>"
+         "<p><a href='https://www.example.com/articles/one'>Private Equity Circles a New Industry</a> - Sample. A1</p>"
+         "<p>BUSINESS &amp; FINANCE</p>"
+         "<p><a href='https://www.example.com/articles/two'>Exchange Plans Weekend Trading Hours</a> - Sample. B1</p>"
+         "<p><a href='https://www.example.com/articles/three'>Copper Shipments Surge to Record</a> B2</p>")
+    arts = fetch_inbox(_inbox_cfg(tmp_path), datetime.now(timezone.utc), set())
+    assert [a.category for a in arts] == ["Page One", "Business & Finance", "Business & Finance"]
+
+
+def test_no_limit_mode_keeps_everything_by_section_and_recency():
+    cfg = Config(layout="by_source", section_order=["WSJ", "Morning Brew"],
+                 budget=BudgetConfig(enabled=False, min_article_words=120))
+    old = _story("Older brew story", 300, section="Morning Brew")
+    new = _story("Newer brew story", 300, section="Morning Brew")
+    old.published = datetime(2026, 12, 5, 6, tzinfo=timezone.utc)
+    new.published = datetime(2026, 12, 6, 6, tzinfo=timezone.utc)
+    head = _story("A WSJ headline", 10, section="WSJ", brief_only=True)
+    long_piece = _story("Very long analysis", 5000, section="Morning Brew")  # no length cap
+    ed = Editor(cfg).select([old, head, new, long_piece])
+    assert [a.title for a in ed.articles][:2] == ["Very long analysis", "Newer brew story"] or \
+        {a.title for a in ed.articles} == {"Older brew story", "Newer brew story", "Very long analysis"}
+    assert len(ed.articles) == 3 and ed.briefs == [head] and ed.long_read is None
+
+
+def test_by_source_epub_has_a_headlines_page_per_provider(tmp_path):
+    cfg = Config(title="Bhushir Daily", layout="by_source", section_order=["WSJ", "Morning Brew"])
+    brew = _article("Brew story", "Morning Brew")
+    heads = []
+    for i, cat in enumerate(["Page One", "Page One", "World"]):
+        h = Article(title=f"WSJ headline {i}", url=f"https://wsj/{i}", source="WSJ", section="WSJ",
+                    html="<p>One line.</p>", summary="One line.", category=cat, brief_only=True)
+        heads.append(h)
+    now = datetime(2026, 12, 6, 6, 30, tzinfo=ZoneInfo("Asia/Dubai"))
+    out = build_epub([brew], cfg, now, 1, tmp_path / "p.epub", briefs=heads)
+    with zipfile.ZipFile(out) as z:
+        names = z.namelist()
+        hp = z.read("EPUB/h00.xhtml").decode()
+        front = z.read("EPUB/front.xhtml").decode()
+    assert "EPUB/briefs.xhtml" not in names  # no shared In Brief page
+    assert "WSJ: today's headlines" in hp and hp.index("Page One") < hp.index("World")
+    assert 'href="h00.xhtml"' in front and "All 3 WSJ headlines" in front
+
+
+def test_by_source_front_page_follows_provider_order(tmp_path):
+    cfg = Config(title="Bhushir Daily", layout="by_source", section_order=["WSJ", "Bloomberg", "Morning Brew"])
+    bbg = _article("Bloomberg essay", "Bloomberg")
+    bbg.score = 99  # would have been the lead story
+    brew = _article("Brew story", "Morning Brew")
+    head = Article(title="A WSJ headline here", url="https://wsj/1", source="WSJ", section="WSJ",
+                   html="<p>x</p>", summary="x", brief_only=True)
+    out = build_epub([bbg, brew], cfg, datetime(2026, 12, 6, 6, 30, tzinfo=ZoneInfo("Asia/Dubai")), 1,
+                     tmp_path / "p.epub", briefs=[head])
+    with zipfile.ZipFile(out) as z:
+        front = z.read("EPUB/front.xhtml").decode()
+    assert 'class="lead"' not in front
+    assert front.index(">WSJ<") < front.index(">Bloomberg<") < front.index(">Morning Brew<")

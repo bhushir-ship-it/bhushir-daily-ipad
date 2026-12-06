@@ -186,12 +186,39 @@ def parse_article(msg: EmailMessage, rule: InboxRule, cfg: Config) -> Article | 
     )
 
 
+HEADING_RE = re.compile(r"^[A-Z][A-Z .,&'’/-]{1,40}$")
+HEADING_SKIP = {"LEAVE THIS BOX EMPTY", "ADVERTISEMENT"}
+
+
+def _heading(text: str) -> str | None:
+    """Short ALL-CAPS lines between links are the paper's own sections."""
+    t = re.sub(r"\s+", " ", text).strip()
+    if t.upper().startswith("IN TODAY'S PAPER") or t.upper().startswith("IN TODAY’S PAPER"):
+        t = re.sub(r"(?i)^in today.s paper\s*", "", t)
+    if not t or t in HEADING_SKIP or not HEADING_RE.match(t) or sum(c.isalpha() for c in t) < 2:
+        return None
+    return "U.S." if t == "U.S." else t.title()
+
+
 def parse_index(msg: EmailMessage, rule: InboxRule) -> list[Article]:
-    """Each matching headline link becomes a brief; the text after it is the summary."""
+    """Each matching headline link becomes a brief; the text after it is the
+    summary, and the nearest heading above it (e.g. "BUSINESS & FINANCE") its category."""
+    from bs4 import NavigableString
+
     soup = BeautifulSoup(_html_body(msg), "lxml")
     pat = re.compile(rule.link_pattern) if rule.link_pattern else None
     out, seen = [], set()
-    for a in soup.find_all("a", href=True):
+    category = None
+    for node in soup.descendants:
+        if isinstance(node, NavigableString):
+            if node.find_parent("a") is None:
+                h = _heading(str(node))
+                if h:
+                    category = h
+            continue
+        if getattr(node, "name", None) != "a" or not node.get("href"):
+            continue
+        a = node
         href = a["href"].split("?")[0]
         title = a.get_text(" ", strip=True)
         if (pat and not pat.search(a["href"])) or len(title.split()) < 3 or href in seen:
@@ -200,16 +227,16 @@ def parse_index(msg: EmailMessage, rule: InboxRule) -> list[Article]:
         # Summary: text that follows the link in the same block, e.g. " - Legal firms remain ... A1"
         tail = ""
         for sib in a.next_siblings:
-            t = sib.get_text(" ", strip=True) if hasattr(sib, "get_text") else str(sib).strip()
             if hasattr(sib, "name") and sib.name == "a":
                 break
+            t = sib.get_text(" ", strip=True) if hasattr(sib, "get_text") else str(sib).strip()
             tail += " " + t
         tail = re.sub(r"\s+", " ", tail).strip(" -–—")
         tail = re.sub(r"\s*\b[A-Z]\d{1,2}\s*$", "", tail)  # drop page numbers like "A1", "B10"
         out.append(Article(
             title=title, url=href, source=rule.name, section=rule.section,
             html=f"<p>{_esc(tail)}</p>" if tail else "", summary=tail,
-            published=_when(msg), priority=rule.priority,
+            published=_when(msg), priority=rule.priority, category=category,
             auto_section=rule.auto_section, brief_only=True,
         ))
     return out

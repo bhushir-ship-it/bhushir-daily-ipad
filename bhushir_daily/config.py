@@ -72,6 +72,7 @@ class InboxConfig:
 class BudgetConfig:
     """How the editor fills a fixed reading time."""
 
+    enabled: bool = True  # False: no reading limit, every new story goes in
     total_minutes: float = 30  # target: stop adding stories once this is reached
     max_minutes: float = 40  # hard ceiling: the last story added may overshoot the target up to here
     words_per_minute: int = 230
@@ -127,6 +128,7 @@ class Config:
     timezone: str = "UTC"
     lookback_hours: int = 26
     images: bool = True
+    layout: str = "topics"  # topics: editor files stories by interest; by_source: one section per provider
     theme: str = "eink"  # eink, or color: section accent colours, lead photo, colour cover
     color_images: bool = False  # keep photos in colour (iPad / colour screens)
     links: bool = True  # False: no links out to websites anywhere in the paper

@@ -30,6 +30,12 @@
   <p class="meta">{{ item.article.source }} &#183; {{ item.article.reading_minutes }} min</p>
 </div>
 {% endfor %}
+{% if section.headlines %}
+<ul class="brief-list">
+{% for a in section.headlines %}<li><a href="{{ section.headlines_href }}">{{ a.title }}</a></li>
+{% endfor %}</ul>
+<p class="jump"><a href="{{ section.headlines_href }}">All {{ section.headline_count }} {{ section.name }} headlines &#187;</a></p>
+{% endif %}
 {% endfor %}
 
 {% if briefs %}

@@ -16,78 +16,23 @@ output_dir: output                # EPUBs are kept here (relative to this file)
 state_file: state/seen.json       # remembers what was already sent
 
 # --------------------------------------------------------------------------
-# Reading budget. The editor scores every candidate story and fills this much
-# reading time: markets page, one long read, the paid sources' guaranteed
-# stories, full articles taking turns across sections (best first), then
-# "In brief" for the next best stories.
-budget:
-  total_minutes: 30               # aim for this much reading...
-  max_minutes: 40                 # ...and never more than this
-  markets_minutes: 2
-  long_read_min_minutes: 5
-  long_read_max_minutes: 10
-  max_article_minutes: 8          # longer pieces go to "In brief" (unless chosen as the long read)
-  section_minutes:                # cap per section; the total cap above still applies
-    Cloud & Tech · Middle East: 8
-    Cloud & Tech · Global: 8
-    Tech Landscape: 7
-    Finance & Markets: 7
-    UAE & India: 6
-    Ideas & Long Reads: 3
-  # Paid subscriptions: their best stories always make the paper, as full
-  # articles if they fit within max_minutes, otherwise in "In brief".
-  pinned_sources:
-    Bloomberg: 3
-    AppEconomyInsights: 1
-    WSJ: 8                        # WSJ arrives as headlines + one-liners: these become briefs
-  briefs: 12
-  briefs_per_section: 4
-
-# Sections, in paper order. The long read gets its own section after these.
+# Layout: one section per provider, in this order, after the markets page.
+# No reading limit: every new item from these providers goes in.
+layout: by_source
 section_order:
-  - Cloud & Tech · Middle East
-  - Cloud & Tech · Global
-  - Tech Landscape
-  - Finance & Markets
-  - UAE & India
-  - Ideas & Long Reads
+  - WSJ
+  - Bloomberg
+  - AppEconomyInsights
+  - Morning Brew
+  - The Neuron
 long_read_section: The Long Read
 
-# What you care about. Stories are scored on these words (a hit in the headline
-# counts triple), and sources with auto_section move each story to the section
-# it matches best. Short ALL-CAPS words (AI, UAE, AWS) match case-sensitively.
-# "Middle East" is a tag, not a section: it only feeds the combined section below.
-interests:
-  Cloud & Tech · Global: [AWS, Amazon Web Services, Azure, Google Cloud, GCP, Oracle Cloud, OCI, cloud,
-                          cloud computing, hyperscaler, hyperscalers, data center, data centers, datacenter,
-                          sovereign cloud, sovereign AI, AI infrastructure, GPU, GPUs, compute, SaaS,
-                          enterprise software, enterprise AI, AI agents, Bedrock, Salesforce, ServiceNow,
-                          Snowflake, Databricks, SAP, Workday, Oracle, cybersecurity, CrowdStrike,
-                          Palo Alto Networks, Cloudflare, Equinix, Digital Realty, colocation, Broadcom,
-                          VMware, Cisco, Dell, HPE, IBM, Accenture, digital transformation]
-  Middle East: [Middle East, Gulf, GCC, Saudi, Saudi Arabia, Riyadh, Jeddah, UAE, Emirati, Dubai,
-                Abu Dhabi, Qatar, Doha, Kuwait, Bahrain, Oman, Egypt, G42, Core42, Humain, MGX, Khazna,
-                stc, e&, Etisalat, du, Mubadala, PIF, ADQ, ADIA, NEOM, Presight, Ooredoo, Zain, Aramco]
-  Tech Landscape: [Amazon, Google, Alphabet, Apple, Microsoft, Meta, Nvidia, Tesla, OpenAI, Anthropic,
-                   xAI, Netflix, Samsung, TSMC, Intel, AMD, Qualcomm, Arm, iPhone, Android, ChatGPT,
-                   Gemini, Claude, Copilot, Big Tech, antitrust, chips, semiconductors, AI model,
-                   AI models, LLM, LLMs, AI, artificial intelligence, startup, startups]
-  Finance & Markets: [economy, economic, inflation, interest rates, Federal Reserve, Fed, ECB,
-                      central bank, GDP, recession, tariff, tariffs, trade war, Treasury, Treasuries,
-                      bond, bonds, yields, dollar, oil prices, Brent, stocks, equities, S&P 500, Nasdaq,
-                      earnings, IPO, private equity, private credit, hedge fund, investors, markets]
-  UAE & India: [UAE, Emirati, Dubai, Abu Dhabi, Sharjah, dirham, India, Indian, Modi, New Delhi, Delhi,
-                Mumbai, Bengaluru, rupee, RBI, Reserve Bank of India, Sensex, Nifty, SEBI, Adani,
-                Ambani, Reliance, Tata, Infosys, Wipro, HDFC, Zerodha]
+budget:
+  enabled: false                  # no time limit
+  long_read_max_minutes: 0        # no separate long read: everything stays with its provider
+  min_article_words: 120          # shorter items are shown as headlines
 
-# A story matching every listed interest goes to the combined section:
-# an AWS region in Saudi, a G42 data-center deal, Humain's GPU purchases.
-combined_sections:
-  Cloud & Tech · Middle East: [Cloud & Tech · Global, Middle East]
-
-# Headlines matching any of these (case-insensitive regexes) are dropped.
-skip_titles: ["\\bcartoon\\b", "crossword", "\\bquiz\\b", "horoscope", "\\bpuzzle\\b", "^in pictures",
-              "^watch:", "^video:", "^photos?:", "^podcast", "sudoku", "wordle"]
+skip_titles: ["\\bcartoon\\b", "crossword", "\\bquiz\\b", "horoscope", "\\bpuzzle\\b", "sudoku", "wordle"]
 
 # --------------------------------------------------------------------------
 # Paid subscriptions, read from the paper's own mailbox (the new reader
@@ -107,27 +52,30 @@ inbox:
     - sender: news.bloomberg.com
       name: Bloomberg
       mode: article               # each newsletter is one story
-      section: Finance & Markets  # for newsletters that match no interest
+      section: Bloomberg
+      auto_section: false
       priority: 5
     - sender: interactive.wsj.com
       name: WSJ
-      mode: index                 # every headline in "In Today's Paper" becomes a brief
+      mode: index                 # "In Today's Paper": every headline, grouped by WSJ's own sections
       only_subjects: ["In Today's Paper"]
       link_pattern: "wsj\\.com/articles/"
-      section: Finance & Markets
+      section: WSJ
+      auto_section: false
       priority: 4
     - sender: wsj.com             # other WSJ newsletters (full text)
       name: WSJ
       mode: article
       skip_subjects: ["Puzzle", "Print Edition"]
-      section: Finance & Markets
+      section: WSJ
+      auto_section: false
       priority: 4
     - sender: appeconomyinsights
       name: AppEconomyInsights
       mode: article
-      section: Tech Landscape
+      section: AppEconomyInsights
+      auto_section: false
       priority: 5
-      longform: true
 
 # Bloomberg via Calibre: off. Bloomberg now comes from your newsletters above.
 bloomberg:
@@ -147,503 +95,25 @@ markets:
   sheet_csv_url: ""               # the published CSV link of "Bhushir Daily iPad – Markets"
 
 # --------------------------------------------------------------------------
-# Sources. priority: 1 (filler) to 5 (must read). max_articles: candidates
-# fetched per run (the editor decides what's printed). longform: can be the
-# long read. brief_only: short items, only ever used in "In brief".
-# lookback_hours: wider window for weekly writers so they aren't missed.
+# Feeds: only your providers. (Everything else comes from the inbox above.)
 feeds:
-  # --- Middle East: daily news ---
-  - url: https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml
-    name: "The National"
-    section: UAE & India
-    priority: 4
-    max_articles: 12
-    auto_section: true
-
-  - url: https://gulfnews.com/feed
-    name: "Gulf News"
-    section: UAE & India
-    priority: 3
-    max_articles: 8
-    auto_section: true
-
-  - url: https://english.aawsat.com/feed
-    name: "Asharq Al-Awsat"
-    section: UAE & India
-    priority: 3
-    max_articles: 8
-    auto_section: true
-
-  - url: https://www.al-monitor.com/rss
-    name: "Al-Monitor"
-    section: UAE & India
-    priority: 3
-    max_articles: 6
-    auto_section: true
-
-  # --- India: daily news ---
-  - url: https://www.livemint.com/rss/economy
-    name: "Mint"
-    section: UAE & India
-    priority: 4
-    max_articles: 8
-    auto_section: true
-
-  - url: https://www.livemint.com/rss/markets
-    name: "Mint Markets"
-    section: UAE & India
-    priority: 3
-    max_articles: 6
-    auto_section: true
-
-  - url: https://www.thehindubusinessline.com/economy/feeder/default.rss
-    name: "BusinessLine"
-    section: UAE & India
-    priority: 3
-    max_articles: 6
-    auto_section: true
-
-  - url: https://indianexpress.com/section/business/feed/
-    name: "Indian Express"
-    section: UAE & India
-    priority: 3
-    max_articles: 6
-    auto_section: true
-
-  - url: https://economictimes.indiatimes.com/rssfeedsdefault.cms
-    name: "Economic Times"
-    section: UAE & India
-    priority: 2
-    max_articles: 6
-    auto_section: true
-
-  # --- Economy & finance: analysis ---
-  - url: https://www.project-syndicate.org/rss
-    name: "Project Syndicate"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 4
-    auto_section: true
-    lookback_hours: 48
-
-  - url: https://www.netinterest.co/feed
-    name: "Net Interest"
-    section: Finance & Markets
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.noahpinion.blog/feed
-    name: "Noahpinion"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://marginalrevolution.com/feed
-    name: "Marginal Revolution"
-    section: Finance & Markets
-    priority: 2
-    max_articles: 4
-    brief_only: true
-
-  # --- Daily AI and business newsletters with public feeds ---
-  - url: https://rss.beehiiv.com/feeds/N4eCstxvgX.xml
-    name: "The Neuron"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    auto_section: true
-
-  # --- Business news (from feeder.co's business list; full text checked) ---
   - url: https://www.morningbrew.com/feed.xml
     name: "Morning Brew"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 6
-    auto_section: true
+    section: Morning Brew
+    max_articles: 10
 
-  - url: https://feeds.bbci.co.uk/news/business/rss.xml
-    name: "BBC Business"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 6
-    auto_section: true
-
-  - url: https://fortune.com/feed
-    name: "Fortune"
-    section: Finance & Markets
-    priority: 2
-    max_articles: 4
-    auto_section: true
-
-  # Headlines only (paywalled): used in "In brief" with a link to the original.
-  - url: https://www.ft.com/markets/emerging?format=rss
-    name: "FT Emerging Markets"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 6
-    auto_section: true
-    brief_only: true
-
-  # --- Tech & AI: deep coverage ---
-  - url: https://stratechery.com/feed/
-    name: "Stratechery"
-    section: Tech Landscape
-    priority: 5
+  - url: https://rss.beehiiv.com/feeds/N4eCstxvgX.xml
+    name: "The Neuron"
+    section: The Neuron
     max_articles: 2
-    lookback_hours: 48
 
-  - url: https://importai.substack.com/feed
-    name: "Import AI"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.understandingai.org/feed
-    name: "Understanding AI"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.aisnakeoil.com/feed
-    name: "AI as Normal Technology"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.interconnects.ai/feed
-    name: "Interconnects"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.exponentialview.co/feed
-    name: "Exponential View"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.latent.space/feed
-    name: "Latent Space"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://www.technologyreview.com/feed/
-    name: "MIT Technology Review"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 4
-    lookback_hours: 48
-
-  - url: https://restofworld.org/feed/latest
-    name: "Rest of World"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 3
-    auto_section: true
-    lookback_hours: 48
-
-  - url: https://feeds.arstechnica.com/arstechnica/index
-    name: "Ars Technica"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 4
-    auto_section: true
-
-  - url: https://simonwillison.net/atom/everything/
-    name: "Simon Willison"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 4
-    brief_only: true
-
-  # --- Long reads ---
-  - url: https://www.theatlantic.com/feed/all/
-    name: "The Atlantic"
-    section: Ideas & Long Reads
-    priority: 3
-    max_articles: 4
-    longform: true
-    lookback_hours: 48
-
-  - url: https://aeon.co/feed.rss
-    name: "Aeon"
-    section: Ideas & Long Reads
-    priority: 3
-    max_articles: 2
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.quantamagazine.org/feed/
-    name: "Quanta"
-    section: Ideas & Long Reads
-    priority: 3
-    max_articles: 2
-    longform: true
-    lookback_hours: 168
-
-  - url: https://www.noemamag.com/feed/
-    name: "Noema"
-    section: Ideas & Long Reads
-    priority: 3
-    max_articles: 1
-    longform: true
-    lookback_hours: 336
-
-  # --- Your Substack subscriptions (account: bhushir) ---
-  # Most post weekly; they compete with the daily sources on score.
-  - url: https://michaeljburry.substack.com/feed
-    name: "Cassandra Unchained"
-    section: Finance & Markets
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://aswathdamodaran.substack.com/feed
-    name: "Musings on Markets"
-    section: Finance & Markets
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://raydalio.substack.com/feed
-    name: "Principled Perspectives"
-    section: Finance & Markets
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://www.macroedge.world/feed
-    name: "MacroEdge"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 1
-
+  # AppEconomyInsights' free posts; paid posts arrive by email. The same post by
+  # both routes is printed once.
   - url: https://www.appeconomyinsights.com/feed
     name: "AppEconomyInsights"
-    section: Finance & Markets
-    priority: 3
-    max_articles: 1
-
-  - url: https://kakashiii111.substack.com/feed
-    name: "Kakashii's Materials"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 1
-
-  - url: https://multibaggerideas.substack.com/feed
-    name: "Multibagger Ideas"
-    section: Finance & Markets
-    priority: 2
-    max_articles: 1
-
-  - url: https://schoolofhardstocks.substack.com/feed
-    name: "The School of Hard Stocks"
-    section: Finance & Markets
-    priority: 2
-    max_articles: 1
-
-  - url: https://www.maxdividends.com/feed
-    name: "MaxDividends"
-    section: Finance & Markets
-    priority: 1
-    max_articles: 1
-
-  - url: https://nithinkamath.substack.com/feed
-    name: "Nithin Kamath"
-    section: UAE & India
-    priority: 3
-    max_articles: 1
-
-  - url: https://termsheet.substack.com/feed
-    name: "Termsheet"
-    section: Finance & Markets
-    priority: 2
-    max_articles: 1
-
-  - url: https://www.notboring.co/feed
-    name: "Not Boring"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://linas.substack.com/feed
-    name: "Linas's Newsletter"
-    section: Finance & Markets
-    priority: 2
-    max_articles: 1
-
-  - url: https://aifinance.finstory.ai/feed
-    name: "AI In Finance"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://claudefinance.substack.com/feed
-    name: "Claude Finance"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://www.oneusefulthing.org/feed
-    name: "One Useful Thing"
-    section: Tech Landscape
-    priority: 4
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://newsletter.pragmaticengineer.com/feed
-    name: "The Pragmatic Engineer"
-    section: Tech Landscape
-    priority: 3
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://ruben.substack.com/feed
-    name: "How to AI"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://sischool.substack.com/feed
-    name: "Super Intelligence School"
-    section: Tech Landscape
-    priority: 1
-    max_articles: 1
-
-  - url: https://claudecodefornoncoders.substack.com/feed
-    name: "Claude Code for Non-Coders"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://www.coworkoperator.com/feed
-    name: "Claude Cowork"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://aigeniuslab.substack.com/feed
-    name: "AI Genius (Claude Growth Hacks)"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://www.aiskilloftheweek.com/feed
-    name: "AI Skill of the Week"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://michaelcrist.substack.com/feed
-    name: "AI Chops"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://thediydatascientist.substack.com/feed
-    name: "The DIY Data Scientist"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://newsletter.posthog.com/feed
-    name: "build mode"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://designbetterpodcast.com/feed
-    name: "Design Better"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://obsidiantips.substack.com/feed
-    name: "Obsidian Tips & Tricks"
-    section: Tech Landscape
-    priority: 1
-    max_articles: 1
-
-  - url: https://joshuaburgin.substack.com/feed
-    name: "Joshua Burgin"
-    section: Tech Landscape
-    priority: 2
-    max_articles: 1
-
-  - url: https://news.pinpop.net/feed
-    name: "PinPop"
-    section: Finance & Markets
-    priority: 1
-    max_articles: 1
-
-  - url: https://ranbirm.substack.com/feed
-    name: "Recruiting Concepts"
-    section: Ideas & Long Reads
-    priority: 1
-    max_articles: 1
-
-  - url: https://post.substack.com/feed
-    name: "The Substack Post"
-    section: Ideas & Long Reads
-    priority: 1
-    max_articles: 1
-
-  - url: https://nntaleb.substack.com/feed
-    name: "Nassim Nicholas Taleb"
-    section: Ideas & Long Reads
-    priority: 3
-    max_articles: 1
-    longform: true
-    lookback_hours: 72
-
-  - url: https://simonsinek.substack.com/feed
-    name: "Simon Sinek"
-    section: Ideas & Long Reads
-    priority: 2
-    max_articles: 1
-
-  - url: https://www.stoicwisdoms.com/feed
-    name: "Stoic Wisdoms"
-    section: Ideas & Long Reads
-    priority: 1
-    max_articles: 1
-
-  - url: https://radarblog.substack.com/feed
-    name: "The Radar"
-    section: Ideas & Long Reads
-    priority: 2
-    max_articles: 1
-
-  - url: https://trumptyrannytracker.substack.com/feed
-    name: "Trump Tyranny Tracker"
-    section: Ideas & Long Reads
-    priority: 2
-    max_articles: 1
-
+    section: AppEconomyInsights
+    max_articles: 2
+    lookback_hours: 48
 
 # Leave this section as it is. The names below (KINDLE_EMAIL, SMTP_USER, SMTP_PASSWORD)
 # are labels, not values: your real Kindle address, Gmail address and app password

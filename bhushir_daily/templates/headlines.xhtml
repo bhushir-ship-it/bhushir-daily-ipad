@@ -1,0 +1,16 @@
+<div class="article-head">
+  <p class="paper"{% if accent(section) %} style="color: {{ accent(section) }}; border-color: {{ accent(section) }}"{% endif %}>{{ paper_title }} &#183; {{ date_short }} &#183; {{ section }}</p>
+  <h1>{{ section }}: today's headlines</h1>
+  <p class="byline">{{ count }} headlines</p>
+</div>
+{% for cat, items in groups.items() %}
+{% if cat %}<p class="mkt-group"{% if accent(section) %} style="color: {{ accent(section) }}; border-color: {{ accent(section) }}"{% endif %}>{{ cat }}</p>{% endif %}
+{% for a in items %}
+<div class="brief">
+  <h3>{{ a.title }}</h3>
+  {% if a.summary %}<p class="summary">{{ a.summary }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endfor %}
+<p class="end">&#9632;</p>
+<p class="article-foot"><a href="front.xhtml">Front page</a></p>

@@ -98,7 +98,7 @@ class Editor:
 
     def score(self, a: Article) -> None:
         interests = self.interest_scores(a)
-        if a.auto_section and interests:
+        if a.auto_section and interests and self.cfg.layout != "by_source":
             best, strength = self.best_section(interests)
             if best and strength >= TITLE_WEIGHT:  # at least one title hit, or several body hits
                 a.section = best
@@ -144,6 +144,8 @@ class Editor:
             self.score(a)
         pool = sorted(candidates, key=lambda a: a.score, reverse=True)
         ed = Edition(minutes=b.markets_minutes if markets_page else 0)
+        if not b.enabled:
+            return self._select_all(candidates, ed)
         reserve = b.briefs * b.brief_minutes
         used: set[int] = set()
 
@@ -220,6 +222,21 @@ class Editor:
 
         rank = {s: i for i, s in enumerate(order)}
         ed.articles.sort(key=lambda a: (rank.get(a.section, 99), -a.score))
+        return ed
+
+    def _select_all(self, candidates: list[Article], ed: Edition) -> Edition:
+        """No reading limit: every story goes in. Stories with a real body are
+        printed in full (newest first within each section); headline-only items
+        (teasers, WSJ's index) stay as headlines, in the order they arrived."""
+        b = self.cfg.budget
+        rank = {s: i for i, s in enumerate(self.cfg.section_order)}
+        far = datetime.min.replace(tzinfo=timezone.utc)
+        full = [a for a in candidates if not a.brief_only and a.word_count >= b.min_article_words]
+        heads = [a for a in candidates if a not in full]
+        full.sort(key=lambda a: (rank.get(a.section, 99), -(a.published or far).timestamp()))
+        heads.sort(key=lambda a: rank.get(a.section, 99))  # stable: keeps the email's own order
+        ed.articles, ed.briefs = full, heads
+        ed.minutes += sum(a.minutes for a in full) + len(heads) * b.brief_minutes
         return ed
 
     def _full_ok(self, a: Article) -> bool:
